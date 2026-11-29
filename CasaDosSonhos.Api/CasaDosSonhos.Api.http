@@ -1,0 +1,6 @@
+@CasaDosSonhos.Api_HostAddress = http://localhost:5030
+
+GET {{CasaDosSonhos.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
