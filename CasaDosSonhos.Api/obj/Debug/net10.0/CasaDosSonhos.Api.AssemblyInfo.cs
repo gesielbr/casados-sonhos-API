@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CasaDosSonhos.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a93893346be64857fe4b58ef7051a05858af4534")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7932fcd4737915652d81d9815e8331c066d1dc39")]
 [assembly: System.Reflection.AssemblyProductAttribute("CasaDosSonhos.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CasaDosSonhos.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
