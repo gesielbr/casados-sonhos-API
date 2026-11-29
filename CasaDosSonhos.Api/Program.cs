@@ -13,10 +13,15 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Angular", policy =>
-        policy.WithOrigins("http://localhost:4200")
+        policy.WithOrigins("http://localhost:4200", "https://localhost:4200", "http://127.0.0.1:4200")
               .AllowAnyHeader()
               .AllowAnyMethod());
 });
+
+//Se tu rodar a API em http://localhost:5030 e o Angular chamar em http, esse redirect pra https pode dar erro de CORS. Se der isso quando testar, comenta essa linha pra testar em dev:
+
+//C#
+// app.UseHttpsRedirection(); // comentar em dev se o Angular chamar em http
 
 var app = builder.Build();
 

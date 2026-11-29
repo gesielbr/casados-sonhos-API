@@ -1,0 +1,58 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace CasaDosSonhos.Api.DTOs;
+
+public record LeadResponseDto(
+    Guid Id,
+    Guid? ImovelId,
+    Guid? CorretorId,
+    string Nome,
+    string Telefone,
+    string? Email,
+    string? Mensagem,
+    string? Canal,
+    string? UtmSource,
+    string? UtmMedium,
+    string? UtmCampaign,
+    string? UtmTerm,
+    string? UtmContent,
+    string? Gclid,
+    string? Fbclid,
+    string? Fbp,
+    string? Fbc,
+    string? Gbraid,
+    string? Wbraid,
+    string? GaClientId,
+    string? GaSessionId,
+    string? HubspotUtk,
+    Guid? ExperimentoId,
+    string? Variante,
+    string Status,
+    DateTime CreatedAt
+);
+
+public record LeadCreateDto(
+    [Required, MaxLength(100)] string Nome,
+    [Required, MaxLength(30)] string Telefone,
+    [MaxLength(100)] string? Email,
+    string? Mensagem,
+    Guid? ImovelId,
+    Guid? CorretorId,
+    [MaxLength(100)] string? Canal,
+    [MaxLength(100)] string? UtmSource,
+    [MaxLength(100)] string? UtmMedium,
+    [MaxLength(100)] string? UtmCampaign,
+    [MaxLength(100)] string? UtmTerm,
+    [MaxLength(100)] string? UtmContent,
+    [MaxLength(100)] string? Gclid,
+    [MaxLength(100)] string? Fbclid,
+    [MaxLength(100)] string? Fbp,
+    [MaxLength(100)] string? Fbc,
+    [MaxLength(100)] string? Gbraid,
+    [MaxLength(100)] string? Wbraid,
+    [MaxLength(100)] string? GaClientId,
+    [MaxLength(100)] string? GaSessionId,
+    [MaxLength(100)] string? HubspotUtk,
+    Guid? ExperimentoId,
+    [MaxLength(100)] string? Variante
+);

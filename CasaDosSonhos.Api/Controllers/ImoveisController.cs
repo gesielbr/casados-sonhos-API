@@ -1,0 +1,162 @@
+﻿using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.DTOs;
+using CasaDosSonhos.Api.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Globalization;
+using System.Text;
+
+namespace CasaDosSonhos.Api.Controllers;
+
+[ApiController]
+[Route("api/imoveis")]
+public class ImoveisController : ControllerBase
+{
+    private readonly AppDbContext _context;
+    public ImoveisController(AppDbContext context) => _context = context;
+
+    [HttpGet]
+    public async Task<ActionResult<PagedResultDto<ImovelCardDto>>> GetImoveis([FromQuery] ImovelFiltroDto filtro)
+    {
+        var query = _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(filtro.Busca))
+        {
+            var busca = filtro.Busca.ToLower();
+            query = query.Where(i => i.Nome.ToLower().Contains(busca) || i.Bairro.ToLower().Contains(busca) || i.Cidade.ToLower().Contains(busca));
+        }
+        if (!string.IsNullOrWhiteSpace(filtro.Cidade)) query = query.Where(i => i.Cidade == filtro.Cidade);
+        if (!string.IsNullOrWhiteSpace(filtro.Bairro)) query = query.Where(i => i.Bairro == filtro.Bairro);
+        if (filtro.SeloId.HasValue) query = query.Where(i => i.SeloId == filtro.SeloId.Value);
+        if (filtro.PrecoMin.HasValue) query = query.Where(i => i.Preco >= filtro.PrecoMin.Value);
+        if (filtro.PrecoMax.HasValue) query = query.Where(i => i.Preco <= filtro.PrecoMax.Value);
+        if (filtro.SuitesMin.HasValue) query = query.Where(i => i.Suites >= filtro.SuitesMin.Value);
+        if (filtro.Ativo.HasValue) query = query.Where(i => i.Ativo == filtro.Ativo.Value);
+
+        var totalItens = await query.CountAsync();
+        var pagina = Math.Max(1, filtro.Pagina);
+        var tamanho = Math.Clamp(filtro.TamanhoPagina, 1, 50);
+        var totalPaginas = (int)Math.Ceiling(totalItens / (double)tamanho);
+        var imoveis = await query.OrderByDescending(i => i.CreatedAt).Skip((pagina - 1) * tamanho).Take(tamanho).ToListAsync();
+        var cards = imoveis.Select(ToCardDto).ToList();
+        return Ok(new PagedResultDto<ImovelCardDto>(cards, pagina, tamanho, totalItens, totalPaginas));
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ImovelResponseDto>> GetPorId(Guid id)
+    {
+        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Id == id);
+        if (imovel == null) return NotFound();
+        return Ok(ToResponseDto(imovel));
+    }
+
+    [HttpGet("slug/{slug}")]
+    public async Task<ActionResult<ImovelResponseDto>> GetPorSlug(string slug)
+    {
+        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Slug == slug);
+        if (imovel == null) return NotFound();
+        return Ok(ToResponseDto(imovel));
+    }
+
+    [HttpGet("codigo/{codigo}")]
+    public async Task<ActionResult<ImovelResponseDto>> GetPorCodigo(string codigo)
+    {
+        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Codigo == codigo);
+        if (imovel == null) return NotFound();
+        return Ok(ToResponseDto(imovel));
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<ImovelResponseDto>> Criar(ImovelCreateDto dto)
+    {
+        if (!await _context.Corretores.AnyAsync(c => c.Id == dto.CorretorId)) return BadRequest("CorretorId nao encontrado.");
+        if (dto.SeloId.HasValue && !await _context.Selos.AnyAsync(s => s.Id == dto.SeloId.Value)) return BadRequest("SeloId nao encontrado.");
+        var total = await _context.Imoveis.CountAsync();
+        var slugBase = GerarSlug(dto.Nome);
+        var slug = slugBase;
+        var contador = 1;
+        while (await _context.Imoveis.AnyAsync(i => i.Slug == slug)) { contador++; slug = $"{slugBase}-{contador}"; }
+
+        var imovel = new Imovel
+        {
+            Id = Guid.NewGuid(),
+            Codigo = $"CDS-{(total + 1):D4}",
+            Slug = slug,
+            Nome = dto.Nome,
+            Bairro = dto.Bairro,
+            Cidade = dto.Cidade,
+            Estado = dto.Estado,
+            Uf = dto.Uf,
+            SeloId = dto.SeloId,
+            Preco = dto.Preco,
+            Suites = dto.Suites,
+            AreaConstruida = dto.AreaConstruida,
+            Vagas = dto.Vagas,
+            Slogan = dto.Slogan,
+            Descricao = dto.Descricao,
+            Destaques = dto.Destaques ?? new List<string>(),
+            CorretorId = dto.CorretorId,
+            Ativo = dto.Ativo,
+            CreatedAt = DateTime.UtcNow,
+            Imagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Url = img.Url, FileName = img.FileName }).ToList()
+        };
+        _context.Imoveis.Add(imovel);
+        await _context.SaveChangesAsync();
+        await _context.Entry(imovel).Reference(i => i.Selo).LoadAsync();
+        await _context.Entry(imovel).Reference(i => i.Corretor).LoadAsync();
+        return CreatedAtAction(nameof(GetPorId), new { id = imovel.Id }, ToResponseDto(imovel));
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Atualizar(Guid id, ImovelUpdateDto dto)
+    {
+        var imovel = await _context.Imoveis.Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Id == id);
+        if (imovel == null) return NotFound();
+        if (!await _context.Corretores.AnyAsync(c => c.Id == dto.CorretorId)) return BadRequest("CorretorId nao encontrado.");
+        if (dto.SeloId.HasValue && !await _context.Selos.AnyAsync(s => s.Id == dto.SeloId.Value)) return BadRequest("SeloId nao encontrado.");
+
+        imovel.Nome = dto.Nome; imovel.Bairro = dto.Bairro; imovel.Cidade = dto.Cidade; imovel.Estado = dto.Estado; imovel.Uf = dto.Uf;
+        imovel.SeloId = dto.SeloId; imovel.Preco = dto.Preco; imovel.Suites = dto.Suites; imovel.AreaConstruida = dto.AreaConstruida; imovel.Vagas = dto.Vagas;
+        imovel.Slogan = dto.Slogan; imovel.Descricao = dto.Descricao; imovel.Destaques = dto.Destaques ?? new List<string>();
+        imovel.CorretorId = dto.CorretorId; imovel.Ativo = dto.Ativo;
+
+        _context.Imagens.RemoveRange(imovel.Imagens);
+        imovel.Imagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Url = img.Url, FileName = img.FileName }).ToList();
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Deletar(Guid id)
+    {
+        var imovel = await _context.Imoveis.FindAsync(id);
+        if (imovel == null) return NotFound();
+        _context.Imoveis.Remove(imovel);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    private static ImovelResponseDto ToResponseDto(Imovel i)
+    {
+        return new ImovelResponseDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Bairro, i.Cidade, i.Estado, i.Uf, i.SeloId,
+            i.Selo == null ? null : new SeloResponseDto(i.Selo.Id, i.Selo.Nome),
+            i.Preco, i.Suites, i.AreaConstruida, i.Vagas, i.Slogan, i.Descricao, i.Destaques,
+            i.CorretorId,
+            i.Corretor == null ? null : new CorretorResponseDto(i.Corretor.Id, i.Corretor.Nome, i.Corretor.Cargo, i.Corretor.FotoUrl, i.Corretor.Creci, i.Corretor.Telefone),
+            i.Ativo, i.CreatedAt,
+            i.Imagens.OrderBy(img => img.Ordem).Select(img => new ImagemResponseDto(img.Id, img.ImovelId, img.Tipo, img.Ordem, img.IsPrincipal, img.Legenda, img.Url, img.FileName)).ToList());
+    }
+
+    private static ImovelCardDto ToCardDto(Imovel i)
+    {
+        var principal = i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault(img => img.IsPrincipal) ?? i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault();
+        return new ImovelCardDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Selo?.Nome, i.Preco, i.Suites, i.AreaConstruida, i.Vagas, i.Bairro, i.Cidade, i.Uf, principal?.Url, i.Imagens.Count);
+    }
+
+    private static string GerarSlug(string nome)
+    {
+        var semAcento = new string(nome.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
+        var slug = new string(semAcento.ToLower().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+        while (slug.Contains("--")) slug = slug.Replace("--", "-");
+        return slug.Trim('-');
+    }
+}

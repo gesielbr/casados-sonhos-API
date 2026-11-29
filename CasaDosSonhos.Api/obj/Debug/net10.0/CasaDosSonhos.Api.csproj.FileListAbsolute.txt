@@ -182,3 +182,5 @@ C:\Users\Home\OneDrive\Documents\Dev\Projetos\casados-sonhos-API\CasaDosSonhos.A
 C:\Users\Home\OneDrive\Documents\Dev\Projetos\casados-sonhos-API\CasaDosSonhos.Api\bin\Debug\net10.0\System.Formats.Asn1.dll
 C:\Users\Home\OneDrive\Documents\Dev\Projetos\casados-sonhos-API\CasaDosSonhos.Api\bin\Debug\net10.0\System.Security.Cryptography.Pkcs.dll
 C:\Users\Home\OneDrive\Documents\Dev\Projetos\casados-sonhos-API\CasaDosSonhos.Api\bin\Debug\net10.0\runtimes\win\lib\net10.0\System.Security.Cryptography.Pkcs.dll
+C:\Users\Home\OneDrive\Documents\Dev\Projetos\casados-sonhos-API\CasaDosSonhos.Api\obj\Debug\net10.0\CasaDosSonhos.Api.sourcelink.json
+C:\Users\Home\OneDrive\Documents\Dev\Projetos\casados-sonhos-API\CasaDosSonhos.Api\bin\Debug\net10.0\backup\Properties\swegger.json

@@ -1,48 +1,59 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using CasaDosSonhos.Api.Data;
-using CasaDosSonhos.Api.Dtos;
+﻿using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace CasaDosSonhos.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/corretores")]
 public class CorretoresController : ControllerBase
 {
     private readonly AppDbContext _context;
-
-    public CorretoresController(AppDbContext context)
-    {
-        _context = context;
-    }
+    public CorretoresController(AppDbContext context) => _context = context;
 
     [HttpGet]
-    public ActionResult<IEnumerable<Corretor>> GetAll()
+    public async Task<ActionResult<List<CorretorResponseDto>>> Listar()
     {
-        return Ok(_context.Corretores.ToList());
+        var lista = await _context.Corretores.OrderBy(c => c.Nome).ToListAsync();
+        return Ok(lista.Select(c => new CorretorResponseDto(c.Id, c.Nome, c.Cargo, c.FotoUrl, c.Creci, c.Telefone)).ToList());
     }
 
     [HttpGet("{id:guid}")]
-    public ActionResult<Corretor> GetById(Guid id)
+    public async Task<ActionResult<CorretorResponseDto>> GetPorId(Guid id)
     {
-        var corretor = _context.Corretores.Find(id);
-        if (corretor == null) return NotFound();
-        return Ok(corretor);
+        var c = await _context.Corretores.FindAsync(id);
+        if (c == null) return NotFound();
+        return Ok(new CorretorResponseDto(c.Id, c.Nome, c.Cargo, c.FotoUrl, c.Creci, c.Telefone));
     }
 
     [HttpPost]
-    public ActionResult<Corretor> Create(CorretorCreateDto dto)
+    public async Task<ActionResult<CorretorResponseDto>> Criar(CorretorCreateDto dto)
     {
-        var corretor = new Corretor
-        {
-            Nome = dto.Nome,
-            Creci = dto.Creci,
-            Telefone = dto.Telefone,
-            Cargo = dto.Cargo,
-            FotoUrl = dto.FotoUrl
-        };
+        var corretor = new Corretor { Id = Guid.NewGuid(), Nome = dto.Nome, Cargo = dto.Cargo, FotoUrl = dto.FotoUrl, Creci = dto.Creci, Telefone = dto.Telefone };
         _context.Corretores.Add(corretor);
-        _context.SaveChanges();
-        return CreatedAtAction(nameof(GetById), new { id = corretor.Id }, corretor);
+        await _context.SaveChangesAsync();
+        return CreatedAtAction(nameof(GetPorId), new { id = corretor.Id }, new CorretorResponseDto(corretor.Id, corretor.Nome, corretor.Cargo, corretor.FotoUrl, corretor.Creci, corretor.Telefone));
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Atualizar(Guid id, CorretorUpdateDto dto)
+    {
+        var c = await _context.Corretores.FindAsync(id);
+        if (c == null) return NotFound();
+        c.Nome = dto.Nome; c.Cargo = dto.Cargo; c.FotoUrl = dto.FotoUrl; c.Creci = dto.Creci; c.Telefone = dto.Telefone;
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Deletar(Guid id)
+    {
+        var c = await _context.Corretores.FindAsync(id);
+        if (c == null) return NotFound();
+        _context.Corretores.Remove(c);
+        await _context.SaveChangesAsync();
+        return NoContent();
     }
 }
