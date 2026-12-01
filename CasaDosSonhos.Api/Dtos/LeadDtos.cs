@@ -28,7 +28,11 @@ public record LeadResponseDto(
     Guid? ExperimentoId,
     string? Variante,
     string Status,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? TipoDeInteresse,
+    string? ImovelDeInteresse,
+    string? OrigemDoLead,
+    string? FaixaDeInvestimento
 );
 
 public record LeadCreateDto(
@@ -54,5 +58,9 @@ public record LeadCreateDto(
     [MaxLength(100)] string? GaSessionId,
     [MaxLength(100)] string? HubspotUtk,
     Guid? ExperimentoId,
-    [MaxLength(100)] string? Variante
+    [MaxLength(100)] string? Variante,
+    [MaxLength(100)] string? TipoDeInteresse,
+    [MaxLength(200)] string? ImovelDeInteresse,
+    [MaxLength(100)] string? OrigemDoLead,
+    [MaxLength(100)] string? FaixaDeInvestimento
 );

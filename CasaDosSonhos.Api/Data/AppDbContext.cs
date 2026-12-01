@@ -93,6 +93,10 @@ public class AppDbContext : DbContext
             e.Property(x => x.Nome).IsRequired().HasMaxLength(150);
             e.Property(x => x.Telefone).IsRequired().HasMaxLength(30);
             e.Property(x => x.Status).HasMaxLength(50);
+            e.Property(x => x.TipoDeInteresse).HasMaxLength(100);
+            e.Property(x => x.ImovelDeInteresse).HasMaxLength(200);
+            e.Property(x => x.OrigemDoLead).HasMaxLength(100);
+            e.Property(x => x.FaixaDeInvestimento).HasMaxLength(100);
             e.HasOne(x => x.Imovel).WithMany().HasForeignKey(x => x.ImovelId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Corretor).WithMany().HasForeignKey(x => x.CorretorId).OnDelete(DeleteBehavior.SetNull);
         });

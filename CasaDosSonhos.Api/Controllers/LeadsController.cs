@@ -57,6 +57,10 @@ public class LeadsController : ControllerBase
             HubspotUtk = dto.HubspotUtk,
             ExperimentoId = dto.ExperimentoId,
             Variante = dto.Variante,
+            TipoDeInteresse = dto.TipoDeInteresse,
+            ImovelDeInteresse = dto.ImovelDeInteresse,
+            OrigemDoLead = dto.OrigemDoLead,
+            FaixaDeInvestimento = dto.FaixaDeInvestimento,
             Status = "Novo",
             CreatedAt = DateTime.UtcNow
         };
@@ -67,6 +71,9 @@ public class LeadsController : ControllerBase
 
     private static LeadResponseDto ToResponseDto(Lead l)
     {
-        return new LeadResponseDto(l.Id, l.ImovelId, l.CorretorId, l.Nome, l.Telefone, l.Email, l.Mensagem, l.Canal, l.UtmSource, l.UtmMedium, l.UtmCampaign, l.UtmTerm, l.UtmContent, l.Gclid, l.Fbclid, l.Fbp, l.Fbc, l.Gbraid, l.Wbraid, l.GaClientId, l.GaSessionId, l.HubspotUtk, l.ExperimentoId, l.Variante, l.Status, l.CreatedAt);
+        return new LeadResponseDto(l.Id, l.ImovelId, l.CorretorId, l.Nome, l.Telefone, l.Email, l.Mensagem, l.Canal, l.UtmSource, l.UtmMedium, l.UtmCampaign, l.UtmTerm, l.UtmContent, l.Gclid, l.Fbclid, l.Fbp, l.Fbc, l.Gbraid, l.Wbraid, l.GaClientId, l.GaSessionId, l.HubspotUtk, l.ExperimentoId, l.Variante, l.Status, l.CreatedAt, l.TipoDeInteresse,
+l.ImovelDeInteresse,
+l.OrigemDoLead,
+l.FaixaDeInvestimento);
     }
 }

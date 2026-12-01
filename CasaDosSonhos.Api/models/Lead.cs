@@ -54,6 +54,14 @@ public class Lead
 
     public string? Variante { get; set; }
 
+    public string? TipoDeInteresse { get; set; }
+
+    public string? ImovelDeInteresse { get; set; }
+
+    public string? OrigemDoLead { get; set; }
+
+    public string? FaixaDeInvestimento { get; set; }
+
     public string Status { get; set; } = "Novo";
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
