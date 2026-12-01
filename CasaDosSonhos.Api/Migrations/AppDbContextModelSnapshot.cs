@@ -571,6 +571,10 @@ namespace CasaDosSonhos.Api.Migrations
                     b.Property<Guid?>("ExperimentoId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("FaixaDeInvestimento")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Fbc")
                         .HasColumnType("text");
 
@@ -595,6 +599,10 @@ namespace CasaDosSonhos.Api.Migrations
                     b.Property<string>("HubspotUtk")
                         .HasColumnType("text");
 
+                    b.Property<string>("ImovelDeInteresse")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<Guid?>("ImovelId")
                         .HasColumnType("uuid");
 
@@ -606,6 +614,10 @@ namespace CasaDosSonhos.Api.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<string>("OrigemDoLead")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -615,6 +627,10 @@ namespace CasaDosSonhos.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TipoDeInteresse")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("UtmCampaign")
                         .HasColumnType("text");
