@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ConsultaNeon")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1585d5db11f1e20b59062d23462150784b80ff58")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+092400bf9abe1d4c2b68a2ffec8c3ee9b009488a")]
 [assembly: System.Reflection.AssemblyProductAttribute("ConsultaNeon")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ConsultaNeon")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
