@@ -1,4 +1,3 @@
-
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -132,11 +131,65 @@ public class HubSpotService
         }
     }
 
+    private async Task<string?> BuscarNegocioPorLeadIdAsync(
+        Guid leadId,
+        CancellationToken cancellationToken = default)
+    {
+        var busca = new
+        {
+            filterGroups = new[]
+            {
+                new
+                {
+                    filters = new[]
+                    {
+                        new
+                        {
+                            propertyName = "id_do_lead_casa_dos_sonhos",
+                            @operator = "EQ",
+                            value = leadId.ToString()
+                        }
+                    }
+                }
+            },
+            limit = 1
+        };
+
+        using var resposta = await _httpClient.PostAsJsonAsync(
+            "/crm/v3/objects/deals/search",
+            busca,
+            cancellationToken);
+
+        var conteudo = await resposta.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!resposta.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                $"Erro ao buscar negócio no HubSpot: {conteudo}");
+        }
+
+        using var documento = JsonDocument.Parse(conteudo);
+
+        var resultados = documento.RootElement.GetProperty("results");
+
+        if (resultados.GetArrayLength() == 0)
+            return null;
+
+        return resultados[0].GetProperty("id").GetString();
+    }
+
     public async Task<string> CriarNegocioAsync(
         Lead lead,
         string contactId,
         CancellationToken cancellationToken = default)
     {
+        var negocioExistente = await BuscarNegocioPorLeadIdAsync(
+            lead.Id,
+            cancellationToken);
+
+        if (negocioExistente is not null)
+            return negocioExistente;
+
         var identificador = !string.IsNullOrWhiteSpace(lead.ImovelDeInteresse)
             ? lead.ImovelDeInteresse
             : lead.TipoDeInteresse ?? "Novo lead";
@@ -147,7 +200,8 @@ public class HubSpotService
         {
             ["dealname"] = dealName,
             ["pipeline"] = "default",
-            ["dealstage"] = "1504084044"
+            ["dealstage"] = "1504084044",
+            ["id_do_lead_casa_dos_sonhos"] = lead.Id.ToString()
         };
 
         var negocio = new
@@ -175,8 +229,7 @@ public class HubSpotService
             negocio,
             cancellationToken);
 
-        var conteudo = await resposta.Content.ReadAsStringAsync(
-            cancellationToken);
+        var conteudo = await resposta.Content.ReadAsStringAsync(cancellationToken);
 
         if (!resposta.IsSuccessStatusCode)
         {

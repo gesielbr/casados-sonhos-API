@@ -1,24 +1,37 @@
-﻿namespace CasaDosSonhos.Api.Models;
+﻿
+using Microsoft.Extensions.Configuration;
+using Npgsql;
 
-public class WebhookLog
+var configuration = new ConfigurationBuilder()
+    .AddUserSecrets("7246c12a-62ab-4582-a013-3d33c6bb0b59")
+    .Build();
+
+var connectionString = configuration.GetConnectionString("Neon");
+
+await using var connection = new NpgsqlConnection(connectionString);
+await connection.OpenAsync();
+
+var leadId = Guid.Parse("5fdfc9db-71cb-4c63-8aba-6614ca8dfbd9");
+
+const string sql = """
+    SELECT "TipoEvento", "Status", "Resposta", "CreatedAt"
+    FROM "WebhookLogs"
+    WHERE "LeadId" = @leadId
+    ORDER BY "CreatedAt" DESC;
+    """;
+
+await using var command = new NpgsqlCommand(sql, connection);
+command.Parameters.AddWithValue("leadId", leadId);
+
+await using var reader = await command.ExecuteReaderAsync();
+
+Console.WriteLine("=== LOGS DE INTEGRAÇÃO HUBSPOT ===");
+
+while (await reader.ReadAsync())
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-
-    public string Destino { get; set; } = string.Empty;
-
-    public string TipoEvento { get; set; } = string.Empty;
-
-    public Guid? LeadId { get; set; }
-
-    public Guid? EventoId { get; set; }
-
-    public string? Payload { get; set; }
-
-    public string Status { get; set; } = "Enviado";
-
-    public int Tentativas { get; set; } = 1;
-
-    public string? Resposta { get; set; }
-
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    Console.WriteLine("--------------------------------");
+    Console.WriteLine($"Evento: {reader["TipoEvento"]}");
+    Console.WriteLine($"Status: {reader["Status"]}");
+    Console.WriteLine($"Resposta: {reader["Resposta"]}");
+    Console.WriteLine($"Data: {reader["CreatedAt"]}");
 }
