@@ -37,8 +37,6 @@ app.UseCors("Angular");
 app.UseStaticFiles();
 app.MapControllers();
 
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
-
 app.MapGet("/api/db-check", async (AppDbContext db) =>
 {
     try

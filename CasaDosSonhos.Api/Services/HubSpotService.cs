@@ -8,33 +8,41 @@ namespace CasaDosSonhos.Api.Services;
 public class HubSpotService
 {
     private readonly HttpClient _httpClient;
-    private readonly IConfiguration _configuration;
+    private readonly string? _accessToken;
 
     public HubSpotService(
         HttpClient httpClient,
         IConfiguration configuration)
     {
         _httpClient = httpClient;
-        _configuration = configuration;
 
-        var accessToken = _configuration["HubSpot:AccessToken"];
-
-        if (string.IsNullOrWhiteSpace(accessToken))
-        {
-            throw new InvalidOperationException(
-                "Token de acesso do HubSpot não configurado.");
-        }
+        _accessToken = configuration["HubSpot:AccessToken"]
+            ?? configuration["HUBSPOT_ACCESS_TOKEN"];
 
         _httpClient.BaseAddress = new Uri("https://api.hubapi.com");
 
-        _httpClient.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", accessToken);
+        if (!string.IsNullOrWhiteSpace(_accessToken))
+        {
+            _httpClient.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", _accessToken);
+        }
+    }
+
+    private void GarantirTokenConfigurado()
+    {
+        if (string.IsNullOrWhiteSpace(_accessToken))
+        {
+            throw new InvalidOperationException(
+                "Token de acesso do HubSpot não configurado (defina HubSpot:AccessToken ou HUBSPOT_ACCESS_TOKEN).");
+        }
     }
 
     public async Task<string> SincronizarContatoAsync(
         Lead lead,
         CancellationToken cancellationToken = default)
     {
+        GarantirTokenConfigurado();
+
         if (string.IsNullOrWhiteSpace(lead.Email))
             throw new InvalidOperationException("O lead precisa ter e-mail.");
 
@@ -135,6 +143,8 @@ public class HubSpotService
         Guid leadId,
         CancellationToken cancellationToken = default)
     {
+        GarantirTokenConfigurado();
+
         var busca = new
         {
             filterGroups = new[]
@@ -183,6 +193,8 @@ public class HubSpotService
         string contactId,
         CancellationToken cancellationToken = default)
     {
+        GarantirTokenConfigurado();
+
         var negocioExistente = await BuscarNegocioPorLeadIdAsync(
             lead.Id,
             cancellationToken);
