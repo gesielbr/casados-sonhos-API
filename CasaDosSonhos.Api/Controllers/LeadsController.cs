@@ -1,6 +1,9 @@
-﻿using CasaDosSonhos.Api.Data;
+﻿
+using System.Text.Json;
+using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
+using CasaDosSonhos.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,12 +14,23 @@ namespace CasaDosSonhos.Api.Controllers;
 public class LeadsController : ControllerBase
 {
     private readonly AppDbContext _context;
-    public LeadsController(AppDbContext context) => _context = context;
+    private readonly HubSpotService _hubSpotService;
+
+    public LeadsController(
+        AppDbContext context,
+        HubSpotService hubSpotService)
+    {
+        _context = context;
+        _hubSpotService = hubSpotService;
+    }
 
     [HttpGet]
     public async Task<ActionResult<List<LeadResponseDto>>> Listar()
     {
-        var lista = await _context.Leads.OrderByDescending(l => l.CreatedAt).ToListAsync();
+        var lista = await _context.Leads
+            .OrderByDescending(l => l.CreatedAt)
+            .ToListAsync();
+
         return Ok(lista.Select(ToResponseDto).ToList());
     }
 
@@ -24,12 +38,17 @@ public class LeadsController : ControllerBase
     public async Task<ActionResult<LeadResponseDto>> GetPorId(Guid id)
     {
         var l = await _context.Leads.FindAsync(id);
-        if (l == null) return NotFound();
+
+        if (l == null)
+            return NotFound();
+
         return Ok(ToResponseDto(l));
     }
 
     [HttpPost]
-    public async Task<ActionResult<LeadResponseDto>> Criar(LeadCreateDto dto)
+    public async Task<ActionResult<LeadResponseDto>> Criar(
+        LeadCreateDto dto,
+        CancellationToken cancellationToken)
     {
         var lead = new Lead
         {
@@ -64,16 +83,133 @@ public class LeadsController : ControllerBase
             Status = "Novo",
             CreatedAt = DateTime.UtcNow
         };
+
+        // 1. Salva o lead no Neon antes de chamar o HubSpot.
         _context.Leads.Add(lead);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        // 2. Sincroniza o contato no HubSpot.
+        string contactId;
+
+        try
+        {
+            contactId = await _hubSpotService.SincronizarContatoAsync(
+                lead,
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            await RegistrarLogAsync(
+                lead.Id,
+                "SincronizarContato",
+                "Falha",
+                ex.Message);
+
+            return CreatedAtAction(
+                nameof(GetPorId),
+                new { id = lead.Id },
+                ToResponseDto(lead));
+        }
+
+        // Guarda o ID do contato no Neon.
+        lead.HubspotContactId = contactId;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        await RegistrarLogAsync(
+            lead.Id,
+            "SincronizarContato",
+            "Sucesso",
+            contactId);
+
+        // 3. Cria o negócio associado ao contato.
+        try
+        {
+            var dealId = await _hubSpotService.CriarNegocioAsync(
+                lead,
+                contactId,
+                cancellationToken);
+            lead.HubspotDealId = dealId;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            await RegistrarLogAsync(
+                lead.Id,
+                "CriarNegocio",
+                "Sucesso",
+                dealId);
+        }
+        catch (Exception ex)
+        {
+            await RegistrarLogAsync(
+                lead.Id,
+                "CriarNegocio",
+                "Falha",
+                ex.Message);
+        }
+
+        return CreatedAtAction(
+            nameof(GetPorId),
+            new { id = lead.Id },
+            ToResponseDto(lead));
+    }
+
+    private async Task RegistrarLogAsync(
+        Guid leadId,
+        string tipoEvento,
+        string status,
+        string resposta)
+    {
+        var log = new WebhookLog
+        {
+            Id = Guid.NewGuid(),
+            Destino = "HubSpot",
+            TipoEvento = tipoEvento,
+            LeadId = leadId,
+            Payload = JsonSerializer.Serialize(new { leadId }),
+            Status = status,
+            Tentativas = 1,
+            Resposta = resposta,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.WebhookLogs.Add(log);
+
         await _context.SaveChangesAsync();
-        return CreatedAtAction(nameof(GetPorId), new { id = lead.Id }, ToResponseDto(lead));
     }
 
     private static LeadResponseDto ToResponseDto(Lead l)
     {
-        return new LeadResponseDto(l.Id, l.ImovelId, l.CorretorId, l.Nome, l.Telefone, l.Email, l.Mensagem, l.Canal, l.UtmSource, l.UtmMedium, l.UtmCampaign, l.UtmTerm, l.UtmContent, l.Gclid, l.Fbclid, l.Fbp, l.Fbc, l.Gbraid, l.Wbraid, l.GaClientId, l.GaSessionId, l.HubspotUtk, l.ExperimentoId, l.Variante, l.Status, l.CreatedAt, l.TipoDeInteresse,
-l.ImovelDeInteresse,
-l.OrigemDoLead,
-l.FaixaDeInvestimento);
+        return new LeadResponseDto(
+            l.Id,
+            l.ImovelId,
+            l.CorretorId,
+            l.Nome,
+            l.Telefone,
+            l.Email,
+            l.Mensagem,
+            l.Canal,
+            l.UtmSource,
+            l.UtmMedium,
+            l.UtmCampaign,
+            l.UtmTerm,
+            l.UtmContent,
+            l.Gclid,
+            l.Fbclid,
+            l.Fbp,
+            l.Fbc,
+            l.Gbraid,
+            l.Wbraid,
+            l.GaClientId,
+            l.GaSessionId,
+            l.HubspotUtk,
+            l.ExperimentoId,
+            l.Variante,
+            l.Status,
+            l.CreatedAt,
+            l.TipoDeInteresse,
+            l.ImovelDeInteresse,
+            l.OrigemDoLead,
+            l.FaixaDeInvestimento);
     }
 }

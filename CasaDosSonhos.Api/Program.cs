@@ -1,4 +1,5 @@
 ﻿using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,6 +10,8 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Neon")));
+
+builder.Services.AddHttpClient<HubSpotService>();
 
 builder.Services.AddCors(options =>
 {

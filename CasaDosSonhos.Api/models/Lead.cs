@@ -50,6 +50,10 @@ public class Lead
 
     public string? HubspotUtk { get; set; }
 
+    public string? HubspotContactId { get; set; }
+
+    public string? HubspotDealId { get; set; }
+
     public Guid? ExperimentoId { get; set; }
 
     public string? Variante { get; set; }

@@ -38,7 +38,7 @@ public record LeadResponseDto(
 public record LeadCreateDto(
     [Required, MaxLength(100)] string Nome,
     [Required, MaxLength(30)] string Telefone,
-    [MaxLength(100)] string? Email,
+    [Required, EmailAddress, MaxLength(100)] string Email,
     string? Mensagem,
     Guid? ImovelId,
     Guid? CorretorId,
