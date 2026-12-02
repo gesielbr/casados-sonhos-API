@@ -1,5 +1,4 @@
-﻿
-using System.Text.Json;
+﻿using System.Text.Json;
 using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
@@ -27,11 +26,22 @@ public class LeadsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<LeadResponseDto>>> Listar()
     {
-        var lista = await _context.Leads
-            .OrderByDescending(l => l.CreatedAt)
-            .ToListAsync();
+        try
+        {
+            var lista = await _context.Leads
+                .OrderByDescending(l => l.CreatedAt)
+                .ToListAsync();
 
-        return Ok(lista.Select(ToResponseDto).ToList());
+            return Ok(lista.Select(ToResponseDto).ToList());
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new
+            {
+                erro = ex.Message,
+                detalhe = ex.InnerException?.Message
+            });
+        }
     }
 
     [HttpGet("{id:guid}")]
