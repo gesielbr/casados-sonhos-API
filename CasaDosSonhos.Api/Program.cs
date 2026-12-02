@@ -39,4 +39,21 @@ app.MapControllers();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
+app.MapGet("/api/db-check", async (AppDbContext db) =>
+{
+    try
+    {
+        var podeConectar = await db.Database.CanConnectAsync();
+        return Results.Ok(new { podeConectar });
+    }
+    catch (Exception ex)
+    {
+        return Results.Json(new
+        {
+            erro = ex.Message,
+            detalhe = ex.InnerException?.Message
+        }, statusCode: 500);
+    }
+});
+
 app.Run();
