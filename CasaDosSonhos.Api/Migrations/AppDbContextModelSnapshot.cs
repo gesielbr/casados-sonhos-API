@@ -64,7 +64,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Campanhas", (string)null);
+                    b.ToTable("Campanhas");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Canal", b =>
@@ -86,7 +86,7 @@ namespace CasaDosSonhos.Api.Migrations
                     b.HasIndex("Nome")
                         .IsUnique();
 
-                    b.ToTable("Canais", (string)null);
+                    b.ToTable("Canais");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Cliente", b =>
@@ -164,7 +164,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasIndex("LeadId");
 
-                    b.ToTable("Clientes", (string)null);
+                    b.ToTable("Clientes");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Corretor", b =>
@@ -201,7 +201,7 @@ namespace CasaDosSonhos.Api.Migrations
                     b.HasIndex("Creci")
                         .IsUnique();
 
-                    b.ToTable("Corretores", (string)null);
+                    b.ToTable("Corretores");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Destaque", b =>
@@ -230,7 +230,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasIndex("SiteConfigId");
 
-                    b.ToTable("Destaques", (string)null);
+                    b.ToTable("Destaques");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.EmailEnviado", b =>
@@ -270,7 +270,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasIndex("LeadId");
 
-                    b.ToTable("EmailsEnviados", (string)null);
+                    b.ToTable("EmailsEnviados");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.EstagioFunil", b =>
@@ -295,7 +295,7 @@ namespace CasaDosSonhos.Api.Migrations
                     b.HasIndex("Nome")
                         .IsUnique();
 
-                    b.ToTable("EstagiosFunil", (string)null);
+                    b.ToTable("EstagiosFunil");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Evento", b =>
@@ -374,7 +374,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasIndex("TipoEvento");
 
-                    b.ToTable("Eventos", (string)null);
+                    b.ToTable("Eventos");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.ExperimentoAB", b =>
@@ -418,7 +418,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ExperimentosAB", (string)null);
+                    b.ToTable("ExperimentosAB");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Imagem", b =>
@@ -458,7 +458,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasIndex("ImovelId");
 
-                    b.ToTable("Imagens", (string)null);
+                    b.ToTable("Imagens");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Imovel", b =>
@@ -547,7 +547,7 @@ namespace CasaDosSonhos.Api.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Imoveis", (string)null);
+                    b.ToTable("Imoveis");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Lead", b =>
@@ -582,6 +582,9 @@ namespace CasaDosSonhos.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Fbp")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FormularioDeOrigem")
                         .HasColumnType("text");
 
                     b.Property<string>("GaClientId")
@@ -665,7 +668,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasIndex("ImovelId");
 
-                    b.ToTable("Leads", (string)null);
+                    b.ToTable("Leads");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Selo", b =>
@@ -684,7 +687,7 @@ namespace CasaDosSonhos.Api.Migrations
                     b.HasIndex("Nome")
                         .IsUnique();
 
-                    b.ToTable("Selos", (string)null);
+                    b.ToTable("Selos");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.SiteConfig", b =>
@@ -780,7 +783,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SiteConfigs", (string)null);
+                    b.ToTable("SiteConfigs");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.WebhookLog", b =>
@@ -824,7 +827,7 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("WebhookLogs", (string)null);
+                    b.ToTable("WebhookLogs");
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Cliente", b =>

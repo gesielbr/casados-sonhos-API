@@ -62,6 +62,8 @@ public class Lead
 
     public string? ImovelDeInteresse { get; set; }
 
+    public string? FormularioDeOrigem { get; set; }
+
     public string? OrigemDoLead { get; set; }
 
     public string? FaixaDeInvestimento { get; set; }

@@ -88,6 +88,7 @@ public class LeadsController : ControllerBase
             Variante = dto.Variante,
             TipoDeInteresse = dto.TipoDeInteresse,
             ImovelDeInteresse = dto.ImovelDeInteresse,
+            FormularioDeOrigem = dto.FormularioDeOrigem,
             OrigemDoLead = dto.OrigemDoLead,
             FaixaDeInvestimento = dto.FaixaDeInvestimento,
             Status = "Novo",

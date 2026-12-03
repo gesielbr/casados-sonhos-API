@@ -62,6 +62,7 @@ public class HubSpotService
 
         AdicionarSePreenchido(propriedades, "tipo_de_interesse", lead.TipoDeInteresse);
         AdicionarSePreenchido(propriedades, "imovel_de_interesse", lead.ImovelDeInteresse);
+        AdicionarSePreenchido(propriedades, "formulario_de_origem", lead.FormularioDeOrigem);
         AdicionarSePreenchido(propriedades, "origem_do_lead", lead.OrigemDoLead);
         AdicionarSePreenchido(propriedades, "faixa_de_investimento", lead.FaixaDeInvestimento);
 
@@ -91,6 +92,9 @@ public class HubSpotService
             cancellationToken);
 
         var conteudoBusca = await respostaBusca.Content.ReadAsStringAsync(cancellationToken);
+
+        Console.WriteLine($"[HubSpot] E-mail pesquisado: {lead.Email.Trim()}");
+        Console.WriteLine($"[HubSpot] Resposta da busca: {conteudoBusca}");
 
         if (!respostaBusca.IsSuccessStatusCode)
         {

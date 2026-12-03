@@ -61,6 +61,7 @@ public record LeadCreateDto(
     [MaxLength(100)] string? Variante,
     [MaxLength(100)] string? TipoDeInteresse,
     [MaxLength(200)] string? ImovelDeInteresse,
+    [MaxLength(100)] string? FormularioDeOrigem,
     [MaxLength(100)] string? OrigemDoLead,
     [MaxLength(100)] string? FaixaDeInvestimento
 );
