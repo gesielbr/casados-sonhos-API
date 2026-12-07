@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CasaDosSonhos.Api.Tests/CasaDosSonhos.Api.Tests.csproj" />
+  <Project Path="CasaDosSonhos.Api/CasaDosSonhos.Api.csproj" />
+</Solution>

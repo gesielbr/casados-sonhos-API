@@ -1,0 +1,17 @@
+﻿# Compilação .NET
+**/bin/
+**/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Testes e cobertura
+**/TestResults/
+*.coverage
+*.coveragexml
+
+# Arquivos temporários
+*.tmp
+*.bak

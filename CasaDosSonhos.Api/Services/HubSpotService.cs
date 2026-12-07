@@ -46,16 +46,23 @@ public class HubSpotService
         if (string.IsNullOrWhiteSpace(lead.Email))
             throw new InvalidOperationException("O lead precisa ter e-mail.");
 
-        var partesNome = lead.Nome
+        var emailLead = lead.Email.Trim();
+
+        var partesNome = (lead.Nome ?? string.Empty)
             .Trim()
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
+        if (partesNome.Length == 0)
+            throw new InvalidOperationException("O lead precisa ter nome.");
+
+        // Propriedades que podem ser atualizadas sem alterar o e-mail principal.
         var propriedades = new Dictionary<string, string>
         {
-            ["email"] = lead.Email.Trim(),
-            ["firstname"] = partesNome[0],
-            ["phone"] = lead.Telefone
+            ["firstname"] = partesNome[0]
         };
+
+        if (!string.IsNullOrWhiteSpace(lead.Telefone))
+            propriedades["phone"] = lead.Telefone;
 
         if (partesNome.Length > 1)
             propriedades["lastname"] = string.Join(" ", partesNome.Skip(1));
@@ -78,12 +85,13 @@ public class HubSpotService
                         {
                             propertyName = "email",
                             @operator = "EQ",
-                            value = lead.Email.Trim()
+                            value = emailLead
                         }
                     }
                 }
             },
-            limit = 1
+            properties = new[] { "email" },
+            limit = 100
         };
 
         using var respostaBusca = await _httpClient.PostAsJsonAsync(
@@ -93,7 +101,7 @@ public class HubSpotService
 
         var conteudoBusca = await respostaBusca.Content.ReadAsStringAsync(cancellationToken);
 
-        Console.WriteLine($"[HubSpot] E-mail pesquisado: {lead.Email.Trim()}");
+        Console.WriteLine($"[HubSpot] E-mail pesquisado: {emailLead}");
         Console.WriteLine($"[HubSpot] Resposta da busca: {conteudoBusca}");
 
         if (!respostaBusca.IsSuccessStatusCode)
@@ -103,15 +111,48 @@ public class HubSpotService
         }
 
         using var documento = JsonDocument.Parse(conteudoBusca);
+        var raizBusca = documento.RootElement;
+        var resultados = raizBusca.GetProperty("results");
 
-        var resultados = documento.RootElement.GetProperty("results");
+        if (raizBusca.TryGetProperty("paging", out var pagingBusca) &&
+            pagingBusca.TryGetProperty("next", out _))
+        {
+            throw new InvalidOperationException(
+                $"A busca de contatos para {emailLead} retornou mais de uma página. Sincronização interrompida para evitar uma decisão com resultados incompletos.");
+        }
+
+        if (resultados.GetArrayLength() > 1)
+        {
+            throw new InvalidOperationException(
+                $"Busca ambígua no HubSpot: mais de um contato encontrado para {emailLead}. Sincronização interrompida.");
+        }
 
         HttpResponseMessage resposta;
 
-        if (resultados.GetArrayLength() > 0)
+        if (resultados.GetArrayLength() == 1)
         {
-            var contactId = resultados[0].GetProperty("id").GetString();
+            var contato = resultados[0];
 
+            var contactId = contato.GetProperty("id").GetString()
+                ?? throw new InvalidOperationException("Contato retornado sem ID.");
+
+            var emailPrincipal = contato
+                .GetProperty("properties")
+                .TryGetProperty("email", out var emailProperty)
+                    ? emailProperty.GetString()
+                    : null;
+
+            if (string.IsNullOrWhiteSpace(emailPrincipal) ||
+                !string.Equals(
+                    emailPrincipal.Trim(),
+                    emailLead,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Conflito de identidade no HubSpot. O e-mail pesquisado ({emailLead}) não corresponde ao e-mail principal do contato {contactId}. Nenhuma alteração foi realizada.");
+            }
+
+            // Não enviar a propriedade "email" no PATCH.
             resposta = await _httpClient.PatchAsJsonAsync(
                 $"/crm/v3/objects/contacts/{contactId}",
                 new { properties = propriedades },
@@ -119,9 +160,15 @@ public class HubSpotService
         }
         else
         {
+            // Nenhum contato encontrado: criar um novo.
+            var propriedadesNovoContato = new Dictionary<string, string>(propriedades)
+            {
+                ["email"] = emailLead
+            };
+
             resposta = await _httpClient.PostAsJsonAsync(
                 "/crm/v3/objects/contacts",
-                new { properties = propriedades },
+                new { properties = propriedadesNovoContato },
                 cancellationToken);
         }
 
@@ -145,6 +192,7 @@ public class HubSpotService
 
     private async Task<string?> BuscarNegocioPorLeadIdAsync(
         Guid leadId,
+        string contactId,
         CancellationToken cancellationToken = default)
     {
         GarantirTokenConfigurado();
@@ -166,30 +214,117 @@ public class HubSpotService
                     }
                 }
             },
-            limit = 1
+            limit = 100
         };
 
-        using var resposta = await _httpClient.PostAsJsonAsync(
+        using var respostaBusca = await _httpClient.PostAsJsonAsync(
             "/crm/v3/objects/deals/search",
             busca,
             cancellationToken);
 
-        var conteudo = await resposta.Content.ReadAsStringAsync(cancellationToken);
+        var conteudoBusca = await respostaBusca.Content.ReadAsStringAsync(cancellationToken);
 
-        if (!resposta.IsSuccessStatusCode)
+        if (!respostaBusca.IsSuccessStatusCode)
         {
             throw new HttpRequestException(
-                $"Erro ao buscar negócio no HubSpot: {conteudo}");
+                $"Erro ao buscar negócio no HubSpot: {conteudoBusca}");
         }
 
-        using var documento = JsonDocument.Parse(conteudo);
+        using var documentoBusca = JsonDocument.Parse(conteudoBusca);
+        var raizBusca = documentoBusca.RootElement;
+        var resultados = raizBusca.GetProperty("results");
 
-        var resultados = documento.RootElement.GetProperty("results");
+        if (raizBusca.TryGetProperty("paging", out var pagingBusca) &&
+            pagingBusca.TryGetProperty("next", out _))
+        {
+            throw new InvalidOperationException(
+                $"A busca de negócios para o lead {leadId} retornou mais de uma página. Reutilização interrompida para evitar uma decisão com resultados incompletos.");
+        }
 
         if (resultados.GetArrayLength() == 0)
             return null;
 
-        return resultados[0].GetProperty("id").GetString();
+        if (resultados.GetArrayLength() > 1)
+        {
+            throw new InvalidOperationException(
+                $"Mais de um negócio encontrado para o lead {leadId}. Reutilização interrompida para evitar associação incorreta.");
+        }
+
+        var dealId = resultados[0].GetProperty("id").GetString()
+            ?? throw new InvalidOperationException(
+                "Negócio retornado pelo HubSpot sem ID.");
+
+        // Consulta todos os contatos associados ao negócio pela API v4.
+        var contatosAssociados = new HashSet<string>(StringComparer.Ordinal);
+        string? after = null;
+
+        do
+        {
+            var url =
+                $"/crm/v4/objects/deals/{dealId}/associations/contacts?limit=500";
+
+            if (!string.IsNullOrWhiteSpace(after))
+                url += $"&after={Uri.EscapeDataString(after)}";
+
+            using var respostaAssociacoes = await _httpClient.GetAsync(
+                url,
+                cancellationToken);
+
+            var conteudoAssociacoes =
+                await respostaAssociacoes.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!respostaAssociacoes.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"Erro ao consultar contatos associados ao negócio {dealId}: {conteudoAssociacoes}");
+            }
+
+            using var documentoAssociacoes =
+                JsonDocument.Parse(conteudoAssociacoes);
+
+            var raizAssociacoes = documentoAssociacoes.RootElement;
+
+            if (raizAssociacoes.TryGetProperty("results", out var contatos))
+            {
+                foreach (var contatoAssociado in contatos.EnumerateArray())
+                {
+                    if (contatoAssociado.TryGetProperty(
+                        "toObjectId",
+                        out var idAssociado))
+                    {
+                        contatosAssociados.Add(idAssociado.ToString());
+                    }
+                }
+            }
+
+            after = null;
+
+            if (raizAssociacoes.TryGetProperty("paging", out var paging) &&
+                paging.TryGetProperty("next", out var next) &&
+                next.TryGetProperty("after", out var afterProperty))
+            {
+                after = afterProperty.GetString();
+            }
+
+        } while (!string.IsNullOrWhiteSpace(after));
+
+        // O negócio precisa conter o contato que originou a oportunidade.
+        if (contatosAssociados.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"Integridade comprometida no HubSpot: o negócio {dealId} não possui contatos associados. O contato esperado é {contactId}. Nenhuma associação foi alterada.");
+        }
+
+        if (!contatosAssociados.Contains(contactId))
+        {
+            throw new InvalidOperationException(
+                $"Conflito de associação no HubSpot: o negócio {dealId} não está associado ao contato esperado {contactId}. Contatos encontrados: {string.Join(", ", contatosAssociados)}. Nenhuma associação foi alterada.");
+        }
+
+        Console.WriteLine(
+            $"[HubSpot] Negócio {dealId} validado. Contato associado: {contactId}.");
+
+        return dealId;
     }
 
     public async Task<string> CriarNegocioAsync(
@@ -199,8 +334,13 @@ public class HubSpotService
     {
         GarantirTokenConfigurado();
 
+        if (string.IsNullOrWhiteSpace(contactId))
+            throw new InvalidOperationException(
+                "Não é possível criar um negócio sem um ID de contato válido.");
+
         var negocioExistente = await BuscarNegocioPorLeadIdAsync(
             lead.Id,
+            contactId,
             cancellationToken);
 
         if (negocioExistente is not null)
