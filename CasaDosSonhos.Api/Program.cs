@@ -17,10 +17,11 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("Angular", policy =>
         policy.SetIsOriginAllowed(origin =>
-           origin.StartsWith("http://127.0.0.1") ||
-            origin.EndsWith(".vercel.app") ||
-            origin == "https://www.casadossonhosluxo.com.br" ||
-            origin == "https://casadossonhosluxo.com.br")
+   origin.StartsWith("http://127.0.0.1") ||
+   origin.StartsWith("http://localhost") ||
+   origin.EndsWith(".vercel.app") ||
+   origin == "https://www.casadossonhosluxo.com.br" ||
+   origin == "https://casadossonhosluxo.com.br")
               .AllowAnyHeader()
               .AllowAnyMethod());
 });
