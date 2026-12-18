@@ -101,13 +101,11 @@ public class HubSpotService
 
         var conteudoBusca = await respostaBusca.Content.ReadAsStringAsync(cancellationToken);
 
-        Console.WriteLine($"[HubSpot] E-mail pesquisado: {emailLead}");
-        Console.WriteLine($"[HubSpot] Resposta da busca: {conteudoBusca}");
 
         if (!respostaBusca.IsSuccessStatusCode)
         {
             throw new HttpRequestException(
-                $"Erro ao buscar contato no HubSpot: {conteudoBusca}");
+                $"Falha ao buscar contato no HubSpot. HTTP {(int)respostaBusca.StatusCode}.");
         }
 
         using var documento = JsonDocument.Parse(conteudoBusca);
@@ -118,13 +116,13 @@ public class HubSpotService
             pagingBusca.TryGetProperty("next", out _))
         {
             throw new InvalidOperationException(
-                $"A busca de contatos para {emailLead} retornou mais de uma página. Sincronização interrompida para evitar uma decisão com resultados incompletos.");
+                "A busca de contatos retornou mais de uma página. Sincronização interrompida para evitar resultados incompletos.");
         }
 
         if (resultados.GetArrayLength() > 1)
         {
             throw new InvalidOperationException(
-                $"Busca ambígua no HubSpot: mais de um contato encontrado para {emailLead}. Sincronização interrompida.");
+                "Busca ambígua no HubSpot: mais de um contato encontrado. Sincronização interrompida.");
         }
 
         HttpResponseMessage resposta;
@@ -149,7 +147,7 @@ public class HubSpotService
                     StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    $"Conflito de identidade no HubSpot. O e-mail pesquisado ({emailLead}) não corresponde ao e-mail principal do contato {contactId}. Nenhuma alteração foi realizada.");
+                    "Conflito de identidade no HubSpot. O e-mail pesquisado não corresponde ao e-mail principal do contato. Nenhuma alteração foi realizada.");
             }
 
             // Não enviar a propriedade "email" no PATCH.
@@ -179,7 +177,7 @@ public class HubSpotService
             if (!resposta.IsSuccessStatusCode)
             {
                 throw new HttpRequestException(
-                    $"Erro ao sincronizar contato no HubSpot: {conteudo}");
+                    $"Falha ao sincronizar contato no HubSpot. HTTP {(int)resposta.StatusCode}.");
             }
 
             using var documentoContato = JsonDocument.Parse(conteudo);
@@ -227,7 +225,7 @@ public class HubSpotService
         if (!respostaBusca.IsSuccessStatusCode)
         {
             throw new HttpRequestException(
-                $"Erro ao buscar negócio no HubSpot: {conteudoBusca}");
+                $"Falha ao buscar negócio no HubSpot. HTTP {(int)respostaBusca.StatusCode}.");
         }
 
         using var documentoBusca = JsonDocument.Parse(conteudoBusca);
@@ -238,7 +236,7 @@ public class HubSpotService
             pagingBusca.TryGetProperty("next", out _))
         {
             throw new InvalidOperationException(
-                $"A busca de negócios para o lead {leadId} retornou mais de uma página. Reutilização interrompida para evitar uma decisão com resultados incompletos.");
+                "A busca de negócios retornou mais de uma página. Reutilização interrompida para evitar resultados incompletos.");
         }
 
         if (resultados.GetArrayLength() == 0)
@@ -247,7 +245,7 @@ public class HubSpotService
         if (resultados.GetArrayLength() > 1)
         {
             throw new InvalidOperationException(
-                $"Mais de um negócio encontrado para o lead {leadId}. Reutilização interrompida para evitar associação incorreta.");
+                "Mais de um negócio encontrado para o lead. Reutilização interrompida para evitar associação incorreta.");
         }
 
         var dealId = resultados[0].GetProperty("id").GetString()
@@ -276,7 +274,7 @@ public class HubSpotService
             if (!respostaAssociacoes.IsSuccessStatusCode)
             {
                 throw new HttpRequestException(
-                    $"Erro ao consultar contatos associados ao negócio {dealId}: {conteudoAssociacoes}");
+                    $"Falha ao consultar associações do negócio no HubSpot. HTTP {(int)respostaAssociacoes.StatusCode}.");
             }
 
             using var documentoAssociacoes =
@@ -312,17 +310,15 @@ public class HubSpotService
         if (contatosAssociados.Count == 0)
         {
             throw new InvalidOperationException(
-                $"Integridade comprometida no HubSpot: o negócio {dealId} não possui contatos associados. O contato esperado é {contactId}. Nenhuma associação foi alterada.");
+                "Integridade comprometida no HubSpot: o negócio não possui contatos associados. Nenhuma associação foi alterada.");
         }
 
         if (!contatosAssociados.Contains(contactId))
         {
             throw new InvalidOperationException(
-                $"Conflito de associação no HubSpot: o negócio {dealId} não está associado ao contato esperado {contactId}. Contatos encontrados: {string.Join(", ", contatosAssociados)}. Nenhuma associação foi alterada.");
+                "Conflito de associação no HubSpot: o negócio não está associado ao contato esperado. Nenhuma associação foi alterada.");
         }
 
-        Console.WriteLine(
-            $"[HubSpot] Negócio {dealId} validado. Contato associado: {contactId}.");
 
         return dealId;
     }
@@ -390,7 +386,7 @@ public class HubSpotService
         if (!resposta.IsSuccessStatusCode)
         {
             throw new HttpRequestException(
-                $"Erro ao criar negócio no HubSpot: {conteudo}");
+                $"Falha ao criar negócio no HubSpot. HTTP {(int)resposta.StatusCode}.");
         }
 
         using var documento = JsonDocument.Parse(conteudo);

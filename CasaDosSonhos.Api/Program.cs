@@ -1,4 +1,4 @@
-﻿using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +12,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Neon")));
 
 builder.Services.AddHttpClient<HubSpotService>();
+builder.Services.AddScoped<LeadAttributionService>();
 
 builder.Services.AddCors(options =>
 {
@@ -38,7 +39,7 @@ app.UseCors("Angular");
 app.UseStaticFiles();
 app.MapControllers();
 
-app.MapGet("/api/db-check", async (AppDbContext db) =>
+app.MapGet("/api/db-check", async (AppDbContext db, ILogger<Program> logger) =>
 {
     try
     {
@@ -47,11 +48,8 @@ app.MapGet("/api/db-check", async (AppDbContext db) =>
     }
     catch (Exception ex)
     {
-        return Results.Json(new
-        {
-            erro = ex.Message,
-            detalhe = ex.InnerException?.Message
-        }, statusCode: 500);
+                logger.LogError("Falha na verificação de conexão com o banco. Tipo de erro: {TipoErro}", ex.GetType().Name);
+        return Results.Json(new { erro = "Não foi possível verificar a conexão com o banco de dados." }, statusCode: 500);
     }
 });
 

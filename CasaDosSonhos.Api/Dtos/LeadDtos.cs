@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace CasaDosSonhos.Api.DTOs;
 
@@ -31,6 +31,7 @@ public record LeadResponseDto(
     DateTime CreatedAt,
     string? TipoDeInteresse,
     string? ImovelDeInteresse,
+    string? FormularioDeOrigem,
     string? OrigemDoLead,
     string? FaixaDeInvestimento
 );
@@ -63,5 +64,9 @@ public record LeadCreateDto(
     [MaxLength(200)] string? ImovelDeInteresse,
     [MaxLength(100)] string? FormularioDeOrigem,
     [MaxLength(100)] string? OrigemDoLead,
-    [MaxLength(100)] string? FaixaDeInvestimento
+    [MaxLength(100)] string? FaixaDeInvestimento,
+    [MaxLength(150)] string? ImovelSlug
 );
+
+
+

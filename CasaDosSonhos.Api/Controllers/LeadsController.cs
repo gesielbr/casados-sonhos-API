@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
@@ -14,13 +14,19 @@ public class LeadsController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly HubSpotService _hubSpotService;
+    private readonly LeadAttributionService _leadAttributionService;
+    private readonly ILogger<LeadsController> _logger;
 
     public LeadsController(
         AppDbContext context,
-        HubSpotService hubSpotService)
+        HubSpotService hubSpotService,
+        LeadAttributionService leadAttributionService,
+        ILogger<LeadsController> logger)
     {
         _context = context;
         _hubSpotService = hubSpotService;
+        _leadAttributionService = leadAttributionService;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -36,11 +42,8 @@ public class LeadsController : ControllerBase
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new
-            {
-                erro = ex.Message,
-                detalhe = ex.InnerException?.Message
-            });
+                        _logger.LogError("Falha ao listar leads. Tipo de erro: {TipoErro}", ex.GetType().Name);
+            return StatusCode(500, new { erro = "Não foi possível consultar os leads." });
         }
     }
 
@@ -60,11 +63,25 @@ public class LeadsController : ControllerBase
         LeadCreateDto dto,
         CancellationToken cancellationToken)
     {
+        LeadAttributionResult atribuicao;
+
+        try
+        {
+            atribuicao = await _leadAttributionService.ResolverAsync(
+                dto.ImovelId,
+                dto.ImovelSlug,
+                cancellationToken);
+        }
+        catch (LeadAttributionException ex)
+        {
+            return BadRequest(new { erro = ex.Message });
+        }
+
         var lead = new Lead
         {
             Id = Guid.NewGuid(),
-            ImovelId = dto.ImovelId,
-            CorretorId = dto.CorretorId,
+            ImovelId = atribuicao.ImovelId,
+            CorretorId = atribuicao.CorretorId,
             Nome = dto.Nome,
             Telefone = dto.Telefone,
             Email = dto.Email,
@@ -114,7 +131,7 @@ public class LeadsController : ControllerBase
                 lead.Id,
                 "SincronizarContato",
                 "Falha",
-                ex.Message);
+                DescreverFalha(ex));
 
             return CreatedAtAction(
                 nameof(GetPorId),
@@ -156,7 +173,7 @@ public class LeadsController : ControllerBase
                 lead.Id,
                 "CriarNegocio",
                 "Falha",
-                ex.Message);
+                DescreverFalha(ex));
         }
 
         return CreatedAtAction(
@@ -189,6 +206,16 @@ public class LeadsController : ControllerBase
         await _context.SaveChangesAsync();
     }
 
+    private static string DescreverFalha(Exception ex)
+    {
+        if (ex is HttpRequestException httpException &&
+            httpException.StatusCode.HasValue)
+        {
+            return $"Falha na integração com HubSpot. HTTP {(int)httpException.StatusCode.Value}.";
+        }
+
+        return $"Falha na integração com HubSpot. Tipo: {ex.GetType().Name}.";
+    }
     private static LeadResponseDto ToResponseDto(Lead l)
     {
         return new LeadResponseDto(
@@ -220,7 +247,9 @@ public class LeadsController : ControllerBase
             l.CreatedAt,
             l.TipoDeInteresse,
             l.ImovelDeInteresse,
+            l.FormularioDeOrigem,
             l.OrigemDoLead,
             l.FaixaDeInvestimento);
     }
 }
+
