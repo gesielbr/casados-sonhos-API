@@ -57,6 +57,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.Cidade).IsRequired().HasMaxLength(100);
             e.Property(x => x.Uf).IsRequired().HasMaxLength(2);
             e.Property(x => x.Preco).HasPrecision(18, 2);
+            e.Property(x => x.PrecoNota).HasMaxLength(120);
+            e.HasIndex(x => x.OrdemHome).IsUnique().HasFilter("\"OrdemHome\" IS NOT NULL");
             e.HasOne(x => x.Corretor).WithMany(x => x.Imoveis).HasForeignKey(x => x.CorretorId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Selo).WithMany(x => x.Imoveis).HasForeignKey(x => x.SeloId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Imagens).WithOne(x => x.Imovel).HasForeignKey(x => x.ImovelId).OnDelete(DeleteBehavior.Cascade);
@@ -68,7 +70,10 @@ public class AppDbContext : DbContext
             e.Property(x => x.Tipo).IsRequired().HasMaxLength(20);
             e.Property(x => x.Url).IsRequired().HasMaxLength(500);
             e.Property(x => x.Legenda).HasMaxLength(200);
+            e.Property(x => x.Alt).HasMaxLength(200);
             e.Property(x => x.FileName).HasMaxLength(200);
+            e.HasIndex(x => x.ImovelId).IsUnique().HasFilter("\"IsPrincipal\" = true");
+            e.HasIndex(x => new { x.ImovelId, x.Ordem }).IsUnique();
         });
 
         modelBuilder.Entity<SiteConfig>(e =>

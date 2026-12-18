@@ -9,6 +9,7 @@ public record ImagemResponseDto(
     int Ordem,
     bool IsPrincipal,
     string? Legenda,
+    string? Alt,
     string Url,
     string? FileName
 );
@@ -19,7 +20,8 @@ public record ImagemCreateDto(
     bool IsPrincipal,
     [MaxLength(100)] string? Legenda,
     [Required, MaxLength(500)] string Url,
-    [MaxLength(200)] string? FileName
+    [MaxLength(200)] string? FileName,
+    [MaxLength(200)] string? Alt = null
 );
 
 public record ImagemUpdateDto(
@@ -28,5 +30,6 @@ public record ImagemUpdateDto(
     bool IsPrincipal,
     [MaxLength(100)] string? Legenda,
     [Required, MaxLength(500)] string Url,
-    [MaxLength(200)] string? FileName
+    [MaxLength(200)] string? FileName,
+    [MaxLength(200)] string? Alt = null
 );

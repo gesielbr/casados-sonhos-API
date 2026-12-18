@@ -427,6 +427,10 @@ namespace CasaDosSonhos.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Alt")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("FileName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -456,7 +460,12 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ImovelId");
+                    b.HasIndex("ImovelId")
+                        .IsUnique()
+                        .HasFilter("\"IsPrincipal\" = true");
+
+                    b.HasIndex("ImovelId", "Ordem")
+                        .IsUnique();
 
                     b.ToTable("Imagens");
                 });
@@ -509,9 +518,16 @@ namespace CasaDosSonhos.Api.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<int?>("OrdemHome")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("Preco")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PrecoNota")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<Guid?>("SeloId")
                         .HasColumnType("uuid");
@@ -541,6 +557,10 @@ namespace CasaDosSonhos.Api.Migrations
                         .IsUnique();
 
                     b.HasIndex("CorretorId");
+
+                    b.HasIndex("OrdemHome")
+                        .IsUnique()
+                        .HasFilter("\"OrdemHome\" IS NOT NULL");
 
                     b.HasIndex("SeloId");
 

@@ -24,6 +24,8 @@ public class Imovel
 
     public decimal? Preco { get; set; }
 
+    public string? PrecoNota { get; set; }
+
     public int? Suites { get; set; }
 
     public int? AreaConstruida { get; set; }
@@ -41,6 +43,8 @@ public class Imovel
     public Corretor Corretor { get; set; } = null!;
 
     public bool Ativo { get; set; } = true;
+
+    public int? OrdemHome { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

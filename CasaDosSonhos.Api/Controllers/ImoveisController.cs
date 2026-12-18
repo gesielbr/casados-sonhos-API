@@ -36,7 +36,7 @@ public class ImoveisController : ControllerBase
         var pagina = Math.Max(1, filtro.Pagina);
         var tamanho = Math.Clamp(filtro.TamanhoPagina, 1, 50);
         var totalPaginas = (int)Math.Ceiling(totalItens / (double)tamanho);
-        var imoveis = await query.OrderByDescending(i => i.CreatedAt).Skip((pagina - 1) * tamanho).Take(tamanho).ToListAsync();
+        var imoveis = await query.OrderBy(i => i.OrdemHome == null).ThenBy(i => i.OrdemHome).ThenByDescending(i => i.CreatedAt).Skip((pagina - 1) * tamanho).Take(tamanho).ToListAsync();
         var cards = imoveis.Select(ToCardDto).ToList();
         return Ok(new PagedResultDto<ImovelCardDto>(cards, pagina, tamanho, totalItens, totalPaginas));
     }
@@ -88,6 +88,7 @@ public class ImoveisController : ControllerBase
             Uf = dto.Uf,
             SeloId = dto.SeloId,
             Preco = dto.Preco,
+            PrecoNota = dto.PrecoNota,
             Suites = dto.Suites,
             AreaConstruida = dto.AreaConstruida,
             Vagas = dto.Vagas,
@@ -96,8 +97,9 @@ public class ImoveisController : ControllerBase
             Destaques = dto.Destaques ?? new List<string>(),
             CorretorId = dto.CorretorId,
             Ativo = dto.Ativo,
+            OrdemHome = dto.OrdemHome,
             CreatedAt = DateTime.UtcNow,
-            Imagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Url = img.Url, FileName = img.FileName }).ToList()
+            Imagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Alt = img.Alt, Url = img.Url, FileName = img.FileName }).ToList()
         };
         _context.Imoveis.Add(imovel);
         await _context.SaveChangesAsync();
@@ -115,12 +117,12 @@ public class ImoveisController : ControllerBase
         if (dto.SeloId.HasValue && !await _context.Selos.AnyAsync(s => s.Id == dto.SeloId.Value)) return BadRequest("SeloId nao encontrado.");
 
         imovel.Nome = dto.Nome; imovel.Bairro = dto.Bairro; imovel.Cidade = dto.Cidade; imovel.Estado = dto.Estado; imovel.Uf = dto.Uf;
-        imovel.SeloId = dto.SeloId; imovel.Preco = dto.Preco; imovel.Suites = dto.Suites; imovel.AreaConstruida = dto.AreaConstruida; imovel.Vagas = dto.Vagas;
+        imovel.SeloId = dto.SeloId; imovel.Preco = dto.Preco; imovel.PrecoNota = dto.PrecoNota; imovel.Suites = dto.Suites; imovel.AreaConstruida = dto.AreaConstruida; imovel.Vagas = dto.Vagas;
         imovel.Slogan = dto.Slogan; imovel.Descricao = dto.Descricao; imovel.Destaques = dto.Destaques ?? new List<string>();
-        imovel.CorretorId = dto.CorretorId; imovel.Ativo = dto.Ativo;
+        imovel.CorretorId = dto.CorretorId; imovel.Ativo = dto.Ativo; imovel.OrdemHome = dto.OrdemHome;
 
         _context.Imagens.RemoveRange(imovel.Imagens);
-        imovel.Imagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Url = img.Url, FileName = img.FileName }).ToList();
+        imovel.Imagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Alt = img.Alt, Url = img.Url, FileName = img.FileName }).ToList();
         await _context.SaveChangesAsync();
         return NoContent();
     }
@@ -139,17 +141,17 @@ public class ImoveisController : ControllerBase
     {
         return new ImovelResponseDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Bairro, i.Cidade, i.Estado, i.Uf, i.SeloId,
             i.Selo == null ? null : new SeloResponseDto(i.Selo.Id, i.Selo.Nome),
-            i.Preco, i.Suites, i.AreaConstruida, i.Vagas, i.Slogan, i.Descricao, i.Destaques,
+            i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Slogan, i.Descricao, i.Destaques,
             i.CorretorId,
             i.Corretor == null ? null : new CorretorResponseDto(i.Corretor.Id, i.Corretor.Nome, i.Corretor.Cargo, i.Corretor.FotoUrl, i.Corretor.Creci, i.Corretor.Telefone),
-            i.Ativo, i.CreatedAt,
-            i.Imagens.OrderBy(img => img.Ordem).Select(img => new ImagemResponseDto(img.Id, img.ImovelId, img.Tipo, img.Ordem, img.IsPrincipal, img.Legenda, img.Url, img.FileName)).ToList());
+            i.Ativo, i.OrdemHome, i.CreatedAt,
+            i.Imagens.OrderBy(img => img.Ordem).Select(img => new ImagemResponseDto(img.Id, img.ImovelId, img.Tipo, img.Ordem, img.IsPrincipal, img.Legenda, img.Alt, img.Url, img.FileName)).ToList());
     }
 
     private static ImovelCardDto ToCardDto(Imovel i)
     {
         var principal = i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault(img => img.IsPrincipal) ?? i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault();
-        return new ImovelCardDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Selo?.Nome, i.Preco, i.Suites, i.AreaConstruida, i.Vagas, i.Bairro, i.Cidade, i.Uf, principal?.Url, i.Imagens.Count);
+        return new ImovelCardDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Selo?.Nome, i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Bairro, i.Cidade, i.Uf, principal?.Url, principal?.Alt, i.Imagens.Count, i.OrdemHome);
     }
 
     private static string GerarSlug(string nome)

@@ -16,6 +16,8 @@ public class Imagem
 
     public string? Legenda { get; set; }
 
+    public string? Alt { get; set; }
+
     public string Url { get; set; } = string.Empty;
 
     public string? FileName { get; set; }

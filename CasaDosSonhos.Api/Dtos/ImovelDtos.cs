@@ -14,6 +14,7 @@ public record ImovelResponseDto(
     Guid? SeloId,
     SeloResponseDto? Selo,
     decimal? Preco,
+    string? PrecoNota,
     int? Suites,
     int? AreaConstruida,
     int? Vagas,
@@ -23,6 +24,7 @@ public record ImovelResponseDto(
     Guid CorretorId,
     CorretorResponseDto? Corretor,
     bool Ativo,
+    int? OrdemHome,
     DateTime CreatedAt,
     List<ImagemResponseDto> Imagens
 );
@@ -34,6 +36,7 @@ public record ImovelCardDto(
     string Nome,
     string? SeloNome,
     decimal? Preco,
+    string? PrecoNota,
     int? Suites,
     int? AreaConstruida,
     int? Vagas,
@@ -41,7 +44,9 @@ public record ImovelCardDto(
     string Cidade,
     string Uf,
     string? ImagemPrincipalUrl,
-    int TotalFotos
+    string? ImagemPrincipalAlt,
+    int TotalFotos,
+    int? OrdemHome
 );
 
 public record ImovelCreateDto(
@@ -60,7 +65,9 @@ public record ImovelCreateDto(
     List<string> Destaques,
     Guid CorretorId,
     bool Ativo,
-    List<ImagemCreateDto> Imagens
+    List<ImagemCreateDto> Imagens,
+    [MaxLength(120)] string? PrecoNota = null,
+    int? OrdemHome = null
 );
 
 public record ImovelUpdateDto(
@@ -79,7 +86,9 @@ public record ImovelUpdateDto(
     List<string> Destaques,
     Guid CorretorId,
     bool Ativo,
-    List<ImagemCreateDto> Imagens
+    List<ImagemCreateDto> Imagens,
+    [MaxLength(120)] string? PrecoNota = null,
+    int? OrdemHome = null
 );
 
 public record ImovelFiltroDto(
