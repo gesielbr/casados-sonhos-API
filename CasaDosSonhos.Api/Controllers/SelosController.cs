@@ -1,8 +1,9 @@
-﻿using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using CasaDosSonhos.Api.Security;
 
 namespace CasaDosSonhos.Api.Controllers;
 
@@ -29,6 +30,7 @@ public class SelosController : ControllerBase
     }
 
     [HttpPost]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<ActionResult<SeloResponseDto>> Criar(SeloCreateDto dto)
     {
         var selo = new Selo { Id = Guid.NewGuid(), Nome = dto.Nome };
@@ -38,6 +40,7 @@ public class SelosController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Atualizar(Guid id, SeloUpdateDto dto)
     {
         var s = await _context.Selos.FindAsync(id);
@@ -48,6 +51,7 @@ public class SelosController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Deletar(Guid id)
     {
         var s = await _context.Selos.FindAsync(id);

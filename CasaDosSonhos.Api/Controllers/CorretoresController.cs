@@ -1,8 +1,9 @@
-﻿using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using CasaDosSonhos.Api.Security;
 
 namespace CasaDosSonhos.Api.Controllers;
 
@@ -29,6 +30,7 @@ public class CorretoresController : ControllerBase
     }
 
     [HttpPost]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<ActionResult<CorretorResponseDto>> Criar(CorretorCreateDto dto)
     {
         var corretor = new Corretor { Id = Guid.NewGuid(), Nome = dto.Nome, Cargo = dto.Cargo, FotoUrl = dto.FotoUrl, Creci = dto.Creci, Telefone = dto.Telefone };
@@ -38,6 +40,7 @@ public class CorretoresController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Atualizar(Guid id, CorretorUpdateDto dto)
     {
         var c = await _context.Corretores.FindAsync(id);
@@ -48,6 +51,7 @@ public class CorretoresController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Deletar(Guid id)
     {
         var c = await _context.Corretores.FindAsync(id);

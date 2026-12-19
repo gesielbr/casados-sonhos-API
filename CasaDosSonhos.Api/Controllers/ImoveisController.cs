@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Text;
+using CasaDosSonhos.Api.Security;
 
 namespace CasaDosSonhos.Api.Controllers;
 
@@ -66,6 +67,7 @@ public class ImoveisController : ControllerBase
     }
 
     [HttpPost]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<ActionResult<ImovelResponseDto>> Criar(ImovelCreateDto dto)
     {
         if (!await _context.Corretores.AnyAsync(c => c.Id == dto.CorretorId)) return BadRequest("CorretorId nao encontrado.");
@@ -142,6 +144,7 @@ public class ImoveisController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Atualizar(Guid id, ImovelUpdateDto dto)
     {
         var imovel = await _context.Imoveis.Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Id == id);
@@ -201,6 +204,7 @@ public class ImoveisController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Deletar(Guid id)
     {
         var imovel = await _context.Imoveis.FindAsync(id);
