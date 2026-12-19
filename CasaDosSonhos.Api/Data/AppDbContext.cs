@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using CasaDosSonhos.Api.Models;
 
 namespace CasaDosSonhos.Api.Data;
@@ -58,6 +58,10 @@ public class AppDbContext : DbContext
             e.Property(x => x.Uf).IsRequired().HasMaxLength(2);
             e.Property(x => x.Preco).HasPrecision(18, 2);
             e.Property(x => x.PrecoNota).HasMaxLength(120);
+            e.Property(x => x.DescricaoParagrafo1).IsRequired().HasMaxLength(1000);
+            e.Property(x => x.DescricaoParagrafo2).HasMaxLength(1000);
+            e.Property(x => x.DescricaoParagrafo3).HasMaxLength(1000);
+            e.Property(x => x.DescricaoParagrafo4).HasMaxLength(1000);
             e.HasIndex(x => x.OrdemHome).IsUnique().HasFilter("\"OrdemHome\" IS NOT NULL");
             e.HasOne(x => x.Corretor).WithMany(x => x.Imoveis).HasForeignKey(x => x.CorretorId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Selo).WithMany(x => x.Imoveis).HasForeignKey(x => x.SeloId).OnDelete(DeleteBehavior.SetNull);

@@ -34,7 +34,13 @@ public class Imovel
 
     public string? Slogan { get; set; }
 
-    public string? Descricao { get; set; }
+    public string DescricaoParagrafo1 { get; set; } = string.Empty;
+
+    public string? DescricaoParagrafo2 { get; set; }
+
+    public string? DescricaoParagrafo3 { get; set; }
+
+    public string? DescricaoParagrafo4 { get; set; }
 
     public List<string> Destaques { get; set; } = new();
 

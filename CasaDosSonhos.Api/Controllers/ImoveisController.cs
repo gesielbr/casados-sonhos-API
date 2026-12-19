@@ -1,4 +1,4 @@
-﻿using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -76,6 +76,12 @@ public class ImoveisController : ControllerBase
         var contador = 1;
         while (await _context.Imoveis.AnyAsync(i => i.Slug == slug)) { contador++; slug = $"{slugBase}-{contador}"; }
 
+        var descricaoParagrafo1 = dto.DescricaoParagrafo1.Trim();
+        var descricaoParagrafo2 = NormalizarParagrafo(dto.DescricaoParagrafo2);
+        var descricaoParagrafo3 = NormalizarParagrafo(dto.DescricaoParagrafo3);
+        var descricaoParagrafo4 = NormalizarParagrafo(dto.DescricaoParagrafo4);
+        if (!ParagrafosEmSequencia(descricaoParagrafo2, descricaoParagrafo3, descricaoParagrafo4))
+            return BadRequest("DescricaoParagrafo2, DescricaoParagrafo3 e DescricaoParagrafo4 devem ser preenchidos em sequencia, sem pular paragrafo.");
         var imovel = new Imovel
         {
             Id = Guid.NewGuid(),
@@ -93,7 +99,10 @@ public class ImoveisController : ControllerBase
             AreaConstruida = dto.AreaConstruida,
             Vagas = dto.Vagas,
             Slogan = dto.Slogan,
-            Descricao = dto.Descricao,
+            DescricaoParagrafo1 = descricaoParagrafo1,
+            DescricaoParagrafo2 = descricaoParagrafo2,
+            DescricaoParagrafo3 = descricaoParagrafo3,
+            DescricaoParagrafo4 = descricaoParagrafo4,
             Destaques = dto.Destaques ?? new List<string>(),
             CorretorId = dto.CorretorId,
             Ativo = dto.Ativo,
@@ -116,9 +125,20 @@ public class ImoveisController : ControllerBase
         if (!await _context.Corretores.AnyAsync(c => c.Id == dto.CorretorId)) return BadRequest("CorretorId nao encontrado.");
         if (dto.SeloId.HasValue && !await _context.Selos.AnyAsync(s => s.Id == dto.SeloId.Value)) return BadRequest("SeloId nao encontrado.");
 
+        var descricaoParagrafo1 = dto.DescricaoParagrafo1.Trim();
+        var descricaoParagrafo2 = NormalizarParagrafo(dto.DescricaoParagrafo2);
+        var descricaoParagrafo3 = NormalizarParagrafo(dto.DescricaoParagrafo3);
+        var descricaoParagrafo4 = NormalizarParagrafo(dto.DescricaoParagrafo4);
+        if (!ParagrafosEmSequencia(descricaoParagrafo2, descricaoParagrafo3, descricaoParagrafo4))
+            return BadRequest("DescricaoParagrafo2, DescricaoParagrafo3 e DescricaoParagrafo4 devem ser preenchidos em sequencia, sem pular paragrafo.");
         imovel.Nome = dto.Nome; imovel.Bairro = dto.Bairro; imovel.Cidade = dto.Cidade; imovel.Estado = dto.Estado; imovel.Uf = dto.Uf;
         imovel.SeloId = dto.SeloId; imovel.Preco = dto.Preco; imovel.PrecoNota = dto.PrecoNota; imovel.Suites = dto.Suites; imovel.AreaConstruida = dto.AreaConstruida; imovel.Vagas = dto.Vagas;
-        imovel.Slogan = dto.Slogan; imovel.Descricao = dto.Descricao; imovel.Destaques = dto.Destaques ?? new List<string>();
+        imovel.Slogan = dto.Slogan;
+        imovel.DescricaoParagrafo1 = descricaoParagrafo1;
+        imovel.DescricaoParagrafo2 = descricaoParagrafo2;
+        imovel.DescricaoParagrafo3 = descricaoParagrafo3;
+        imovel.DescricaoParagrafo4 = descricaoParagrafo4;
+        imovel.Destaques = dto.Destaques ?? new List<string>();
         imovel.CorretorId = dto.CorretorId; imovel.Ativo = dto.Ativo; imovel.OrdemHome = dto.OrdemHome;
 
         _context.Imagens.RemoveRange(imovel.Imagens);
@@ -137,11 +157,23 @@ public class ImoveisController : ControllerBase
         return NoContent();
     }
 
+    private static string? NormalizarParagrafo(string? paragrafo)
+    {
+        return string.IsNullOrWhiteSpace(paragrafo) ? null : paragrafo.Trim();
+    }
+
+    private static bool ParagrafosEmSequencia(string? paragrafo2, string? paragrafo3, string? paragrafo4)
+    {
+        return (paragrafo2 != null || (paragrafo3 == null && paragrafo4 == null))
+            && (paragrafo3 != null || paragrafo4 == null);
+    }
     private static ImovelResponseDto ToResponseDto(Imovel i)
     {
         return new ImovelResponseDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Bairro, i.Cidade, i.Estado, i.Uf, i.SeloId,
             i.Selo == null ? null : new SeloResponseDto(i.Selo.Id, i.Selo.Nome),
-            i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Slogan, i.Descricao, i.Destaques,
+            i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Slogan,
+            i.DescricaoParagrafo1, i.DescricaoParagrafo2, i.DescricaoParagrafo3, i.DescricaoParagrafo4,
+            i.Destaques,
             i.CorretorId,
             i.Corretor == null ? null : new CorretorResponseDto(i.Corretor.Id, i.Corretor.Nome, i.Corretor.Cargo, i.Corretor.FotoUrl, i.Corretor.Creci, i.Corretor.Telefone),
             i.Ativo, i.OrdemHome, i.CreatedAt,

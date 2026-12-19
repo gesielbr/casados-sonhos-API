@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace CasaDosSonhos.Api.DTOs;
 
@@ -19,7 +19,10 @@ public record ImovelResponseDto(
     int? AreaConstruida,
     int? Vagas,
     string? Slogan,
-    string? Descricao,
+    string DescricaoParagrafo1,
+    string? DescricaoParagrafo2,
+    string? DescricaoParagrafo3,
+    string? DescricaoParagrafo4,
     List<string> Destaques,
     Guid CorretorId,
     CorretorResponseDto? Corretor,
@@ -61,7 +64,10 @@ public record ImovelCreateDto(
     int? AreaConstruida,
     int? Vagas,
     [MaxLength(200)] string? Slogan,
-    string? Descricao,
+    string DescricaoParagrafo1,
+    string? DescricaoParagrafo2,
+    string? DescricaoParagrafo3,
+    string? DescricaoParagrafo4,
     List<string> Destaques,
     Guid CorretorId,
     bool Ativo,
@@ -82,7 +88,10 @@ public record ImovelUpdateDto(
     int? AreaConstruida,
     int? Vagas,
     [MaxLength(200)] string? Slogan,
-    string? Descricao,
+    string DescricaoParagrafo1,
+    string? DescricaoParagrafo2,
+    string? DescricaoParagrafo3,
+    string? DescricaoParagrafo4,
     List<string> Destaques,
     Guid CorretorId,
     bool Ativo,
