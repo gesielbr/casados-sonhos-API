@@ -63,6 +63,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.OgImagemUrl).HasMaxLength(500);
             e.Property(x => x.OgImagemAlt).HasMaxLength(200);
             e.Property(x => x.OgImagemTipo).HasMaxLength(30);
+            e.Property(x => x.SeoTitulo).HasMaxLength(80);
+            e.Property(x => x.SeoDescricao).HasMaxLength(180);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Imoveis_TipoImovel", "\"TipoImovel\" IN ('casa', 'apartamento', 'terreno', 'cobertura', 'sitio', 'chacara', 'comercial')");

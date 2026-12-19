@@ -579,6 +579,14 @@ namespace CasaDosSonhos.Api.Migrations
                     b.Property<Guid?>("SeloId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SeoDescricao")
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)");
+
+                    b.Property<string>("SeoTitulo")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("Slogan")
                         .HasColumnType("text");
 

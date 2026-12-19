@@ -99,4 +99,46 @@ public class ImovelSeoTests
 
         Assert.False(valido);
     }
+
+    [Fact]
+    public void TryNormalizarSeoTexto_NormalizaEspacosEQuebras()
+    {
+        var valido = ImovelSeo.TryNormalizarSeoTexto(
+            "  Casa  de luxo\n em   Garopaba  ",
+            80,
+            out var normalizado);
+
+        Assert.True(valido);
+        Assert.Equal("Casa de luxo em Garopaba", normalizado);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void TryNormalizarSeoTexto_VazioViraNulo(string? valor)
+    {
+        var valido = ImovelSeo.TryNormalizarSeoTexto(
+            valor,
+            80,
+            out var normalizado);
+
+        Assert.True(valido);
+        Assert.Null(normalizado);
+    }
+
+    [Theory]
+    [InlineData("<strong>Casa</strong>", 80)]
+    [InlineData("123456", 5)]
+    public void TryNormalizarSeoTexto_RejeitaHtmlOuTextoLongo(
+        string valor,
+        int maximo)
+    {
+        var valido = ImovelSeo.TryNormalizarSeoTexto(
+            valor,
+            maximo,
+            out _);
+
+        Assert.False(valido);
+    }
 }

@@ -20,6 +20,8 @@ public record ImovelResponseDto(
     string? OgImagemTipo,
     int? OgImagemLargura,
     int? OgImagemAltura,
+    string? SeoTitulo,
+    string? SeoDescricao,
     Guid? SeloId,
     SeloResponseDto? Selo,
     decimal? Preco,
@@ -63,6 +65,8 @@ public record ImovelCardDto(
     string? OgImagemTipo,
     int? OgImagemLargura,
     int? OgImagemAltura,
+    string? SeoTitulo,
+    string? SeoDescricao,
     string? ImagemPrincipalUrl,
     string? ImagemPrincipalAlt,
     int TotalFotos,
@@ -99,7 +103,9 @@ public record ImovelCreateDto(
     [MaxLength(200)] string? OgImagemAlt = null,
     [MaxLength(30)] string? OgImagemTipo = null,
     [Range(0, 10000)] int? OgImagemLargura = null,
-    [Range(0, 10000)] int? OgImagemAltura = null
+    [Range(0, 10000)] int? OgImagemAltura = null,
+    [MaxLength(80)] string? SeoTitulo = null,
+    [MaxLength(180)] string? SeoDescricao = null
 );
 
 public record ImovelUpdateDto(
@@ -132,7 +138,9 @@ public record ImovelUpdateDto(
     [MaxLength(200)] string? OgImagemAlt = null,
     [MaxLength(30)] string? OgImagemTipo = null,
     [Range(0, 10000)] int? OgImagemLargura = null,
-    [Range(0, 10000)] int? OgImagemAltura = null
+    [Range(0, 10000)] int? OgImagemAltura = null,
+    [MaxLength(80)] string? SeoTitulo = null,
+    [MaxLength(180)] string? SeoDescricao = null
 );
 
 public record ImovelFiltroDto(

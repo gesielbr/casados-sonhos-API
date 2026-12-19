@@ -36,6 +36,10 @@ public class Imovel
 
     public int? OgImagemAltura { get; set; }
 
+    public string? SeoTitulo { get; set; }
+
+    public string? SeoDescricao { get; set; }
+
     public Guid? SeloId { get; set; }
 
     public Selo? Selo { get; set; }

@@ -91,6 +91,10 @@ public class ImoveisController : ControllerBase
         var rotuloBusca = ImovelClassificacao.NormalizarRotuloBusca(dto.RotuloBusca);
         if (!ImovelSeo.TryNormalizarOgImagem(dto.OgImagemUrl, dto.OgImagemAlt, dto.OgImagemTipo, dto.OgImagemLargura, dto.OgImagemAltura, out var ogImagem, out _))
             return BadRequest("OgImagem invalida. Informe URL, alt, tipo, largura e altura, ou deixe todos vazios.");
+        if (!ImovelSeo.TryNormalizarSeoTexto(dto.SeoTitulo, 80, out var seoTitulo))
+            return BadRequest("SeoTitulo invalido. Use texto puro com ate 80 caracteres, ou deixe vazio.");
+        if (!ImovelSeo.TryNormalizarSeoTexto(dto.SeoDescricao, 180, out var seoDescricao))
+            return BadRequest("SeoDescricao invalida. Use texto puro com ate 180 caracteres, ou deixe vazio.");
         var imovel = new Imovel
         {
             Id = Guid.NewGuid(),
@@ -110,6 +114,8 @@ public class ImoveisController : ControllerBase
             OgImagemTipo = ogImagem?.Tipo,
             OgImagemLargura = ogImagem?.Largura,
             OgImagemAltura = ogImagem?.Altura,
+            SeoTitulo = seoTitulo,
+            SeoDescricao = seoDescricao,
             SeloId = dto.SeloId,
             Preco = dto.Preco,
             PrecoNota = dto.PrecoNota,
@@ -158,6 +164,10 @@ public class ImoveisController : ControllerBase
         var rotuloBusca = ImovelClassificacao.NormalizarRotuloBusca(dto.RotuloBusca);
         if (!ImovelSeo.TryNormalizarOgImagem(dto.OgImagemUrl, dto.OgImagemAlt, dto.OgImagemTipo, dto.OgImagemLargura, dto.OgImagemAltura, out var ogImagem, out var ogImagemInformada))
             return BadRequest("OgImagem invalida. Informe URL, alt, tipo, largura e altura, ou deixe todos vazios.");
+        if (!ImovelSeo.TryNormalizarSeoTexto(dto.SeoTitulo, 80, out var seoTitulo))
+            return BadRequest("SeoTitulo invalido. Use texto puro com ate 80 caracteres, ou deixe vazio.");
+        if (!ImovelSeo.TryNormalizarSeoTexto(dto.SeoDescricao, 180, out var seoDescricao))
+            return BadRequest("SeoDescricao invalida. Use texto puro com ate 180 caracteres, ou deixe vazio.");
         imovel.Nome = dto.Nome; imovel.Bairro = dto.Bairro; imovel.Cidade = dto.Cidade; imovel.Estado = dto.Estado; imovel.Uf = dto.Uf;
         imovel.SeloId = dto.SeloId; imovel.Preco = dto.Preco; imovel.PrecoNota = dto.PrecoNota; imovel.Suites = dto.Suites; imovel.AreaConstruida = dto.AreaConstruida; imovel.Vagas = dto.Vagas;
         if (tipoImovel != null) imovel.TipoImovel = tipoImovel;
@@ -172,6 +182,8 @@ public class ImoveisController : ControllerBase
             imovel.OgImagemLargura = ogImagem?.Largura;
             imovel.OgImagemAltura = ogImagem?.Altura;
         }
+        if (dto.SeoTitulo != null) imovel.SeoTitulo = seoTitulo;
+        if (dto.SeoDescricao != null) imovel.SeoDescricao = seoDescricao;
         imovel.Slogan = dto.Slogan;
         imovel.DescricaoParagrafo1 = descricaoParagrafo1;
         imovel.DescricaoParagrafo2 = descricaoParagrafo2;
@@ -210,7 +222,7 @@ public class ImoveisController : ControllerBase
     }
     private static ImovelResponseDto ToResponseDto(Imovel i)
     {
-        return new ImovelResponseDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Bairro, i.Cidade, i.Estado, i.Uf, i.TipoImovel, i.PadraoImovel, i.RotuloBusca, i.GaleriaLayout, i.OgImagemUrl, i.OgImagemAlt, i.OgImagemTipo, i.OgImagemLargura, i.OgImagemAltura, i.SeloId,
+        return new ImovelResponseDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Bairro, i.Cidade, i.Estado, i.Uf, i.TipoImovel, i.PadraoImovel, i.RotuloBusca, i.GaleriaLayout, i.OgImagemUrl, i.OgImagemAlt, i.OgImagemTipo, i.OgImagemLargura, i.OgImagemAltura, i.SeoTitulo, i.SeoDescricao, i.SeloId,
             i.Selo == null ? null : new SeloResponseDto(i.Selo.Id, i.Selo.Nome),
             i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Slogan,
             i.DescricaoParagrafo1, i.DescricaoParagrafo2, i.DescricaoParagrafo3, i.DescricaoParagrafo4,
@@ -224,7 +236,7 @@ public class ImoveisController : ControllerBase
     private static ImovelCardDto ToCardDto(Imovel i)
     {
         var principal = i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault(img => img.IsPrincipal) ?? i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault();
-        return new ImovelCardDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Selo?.Nome, i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Bairro, i.Cidade, i.Uf, i.TipoImovel, i.PadraoImovel, i.RotuloBusca, i.OgImagemUrl, i.OgImagemAlt, i.OgImagemTipo, i.OgImagemLargura, i.OgImagemAltura, principal?.Url, principal?.Alt, i.Imagens.Count, i.OrdemHome);
+        return new ImovelCardDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Selo?.Nome, i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Bairro, i.Cidade, i.Uf, i.TipoImovel, i.PadraoImovel, i.RotuloBusca, i.OgImagemUrl, i.OgImagemAlt, i.OgImagemTipo, i.OgImagemLargura, i.OgImagemAltura, i.SeoTitulo, i.SeoDescricao, principal?.Url, principal?.Alt, i.Imagens.Count, i.OrdemHome);
     }
 
     private static string GerarSlug(string nome)

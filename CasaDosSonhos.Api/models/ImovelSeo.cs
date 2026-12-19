@@ -82,6 +82,38 @@ public static class ImovelSeo
         return true;
     }
 
+    public static bool TryNormalizarSeoTexto(
+        string? valor,
+        int maximo,
+        out string? normalizado)
+    {
+        normalizado = null;
+
+        if (valor == null)
+        {
+            return true;
+        }
+
+        var texto = string.Join(
+            " ",
+            valor.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        if (texto.Length == 0)
+        {
+            return true;
+        }
+
+        if (texto.Length > maximo
+            || texto.Contains('<')
+            || texto.Contains('>'))
+        {
+            return false;
+        }
+
+        normalizado = texto;
+        return true;
+    }
+
     private static string? NormalizarTexto(string? valor)
     {
         return string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
