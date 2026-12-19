@@ -141,8 +141,10 @@ public class ImoveisController : ControllerBase
         imovel.Destaques = dto.Destaques ?? new List<string>();
         imovel.CorretorId = dto.CorretorId; imovel.Ativo = dto.Ativo; imovel.OrdemHome = dto.OrdemHome;
 
+        var novasImagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), ImovelId = imovel.Id, Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Alt = img.Alt, Url = img.Url, FileName = img.FileName }).ToList();
         _context.Imagens.RemoveRange(imovel.Imagens);
-        imovel.Imagens = dto.Imagens.Select(img => new Imagem { Id = Guid.NewGuid(), Tipo = img.Tipo, Ordem = img.Ordem, IsPrincipal = img.IsPrincipal, Legenda = img.Legenda, Alt = img.Alt, Url = img.Url, FileName = img.FileName }).ToList();
+        imovel.Imagens = novasImagens;
+        _context.Imagens.AddRange(novasImagens);
         await _context.SaveChangesAsync();
         return NoContent();
     }
