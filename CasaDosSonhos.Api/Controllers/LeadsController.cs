@@ -2,6 +2,7 @@ using System.Text.Json;
 using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
 using CasaDosSonhos.Api.Models;
+using CasaDosSonhos.Api.Security;
 using CasaDosSonhos.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,7 @@ public class LeadsController : ControllerBase
     }
 
     [HttpGet]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<ActionResult<List<LeadResponseDto>>> Listar()
     {
         try
@@ -48,6 +50,7 @@ public class LeadsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<ActionResult<LeadResponseDto>> GetPorId(Guid id)
     {
         var l = await _context.Leads.FindAsync(id);

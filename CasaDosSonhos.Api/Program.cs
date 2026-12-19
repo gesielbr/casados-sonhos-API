@@ -1,4 +1,5 @@
 using CasaDosSonhos.Api.Data;
+using CasaDosSonhos.Api.Security;
 using CasaDosSonhos.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddHttpClient<HubSpotService>();
 builder.Services.AddScoped<LeadAttributionService>();
+builder.Services.AddScoped<AdminApiKeyFilter>();
 
 builder.Services.AddCors(options =>
 {
