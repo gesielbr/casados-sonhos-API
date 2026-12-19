@@ -56,6 +56,16 @@ public class AppDbContext : DbContext
             e.Property(x => x.Bairro).IsRequired().HasMaxLength(100);
             e.Property(x => x.Cidade).IsRequired().HasMaxLength(100);
             e.Property(x => x.Uf).IsRequired().HasMaxLength(2);
+            e.Property(x => x.TipoImovel).IsRequired().HasMaxLength(30).HasDefaultValue("casa");
+            e.Property(x => x.PadraoImovel).IsRequired().HasMaxLength(30).HasDefaultValue("alto-padrao");
+            e.Property(x => x.RotuloBusca).HasMaxLength(80);
+            e.Property(x => x.GaleriaLayout).HasMaxLength(20);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Imoveis_TipoImovel", "\"TipoImovel\" IN ('casa', 'apartamento', 'terreno', 'cobertura', 'sitio', 'chacara', 'comercial')");
+                t.HasCheckConstraint("CK_Imoveis_PadraoImovel", "\"PadraoImovel\" IN ('luxo', 'alto-padrao', 'padrao')");
+                t.HasCheckConstraint("CK_Imoveis_GaleriaLayout", "\"GaleriaLayout\" IS NULL OR \"GaleriaLayout\" IN ('lateral', 'palco')");
+            });
             e.Property(x => x.Preco).HasPrecision(18, 2);
             e.Property(x => x.PrecoNota).HasMaxLength(120);
             e.Property(x => x.DescricaoParagrafo1).IsRequired().HasMaxLength(1000);

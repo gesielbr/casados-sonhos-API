@@ -18,6 +18,14 @@ public class Imovel
 
     public string Uf { get; set; } = string.Empty;
 
+    public string TipoImovel { get; set; } = "casa";
+
+    public string PadraoImovel { get; set; } = "alto-padrao";
+
+    public string? RotuloBusca { get; set; }
+
+    public string? GaleriaLayout { get; set; }
+
     public Guid? SeloId { get; set; }
 
     public Selo? Selo { get; set; }

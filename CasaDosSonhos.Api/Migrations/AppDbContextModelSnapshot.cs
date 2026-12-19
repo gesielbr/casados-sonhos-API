@@ -527,6 +527,10 @@ namespace CasaDosSonhos.Api.Migrations
                     b.Property<string>("Estado")
                         .HasColumnType("text");
 
+                    b.Property<string>("GaleriaLayout")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -535,6 +539,13 @@ namespace CasaDosSonhos.Api.Migrations
                     b.Property<int?>("OrdemHome")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PadraoImovel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("alto-padrao");
+
                     b.Property<decimal?>("Preco")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -542,6 +553,10 @@ namespace CasaDosSonhos.Api.Migrations
                     b.Property<string>("PrecoNota")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<string>("RotuloBusca")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<Guid?>("SeloId")
                         .HasColumnType("uuid");
@@ -556,6 +571,13 @@ namespace CasaDosSonhos.Api.Migrations
 
                     b.Property<int?>("Suites")
                         .HasColumnType("integer");
+
+                    b.Property<string>("TipoImovel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("casa");
 
                     b.Property<string>("Uf")
                         .IsRequired()
@@ -581,7 +603,14 @@ namespace CasaDosSonhos.Api.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Imoveis");
+                    b.ToTable("Imoveis", t =>
+                        {
+                            t.HasCheckConstraint("CK_Imoveis_GaleriaLayout", "\"GaleriaLayout\" IS NULL OR \"GaleriaLayout\" IN ('lateral', 'palco')");
+
+                            t.HasCheckConstraint("CK_Imoveis_PadraoImovel", "\"PadraoImovel\" IN ('luxo', 'alto-padrao', 'padrao')");
+
+                            t.HasCheckConstraint("CK_Imoveis_TipoImovel", "\"TipoImovel\" IN ('casa', 'apartamento', 'terreno', 'cobertura', 'sitio', 'chacara', 'comercial')");
+                        });
                 });
 
             modelBuilder.Entity("CasaDosSonhos.Api.Models.Lead", b =>

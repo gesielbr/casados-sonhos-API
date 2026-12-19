@@ -11,6 +11,10 @@ public record ImovelResponseDto(
     string Cidade,
     string? Estado,
     string Uf,
+    string TipoImovel,
+    string PadraoImovel,
+    string? RotuloBusca,
+    string? GaleriaLayout,
     Guid? SeloId,
     SeloResponseDto? Selo,
     decimal? Preco,
@@ -46,6 +50,9 @@ public record ImovelCardDto(
     string Bairro,
     string Cidade,
     string Uf,
+    string TipoImovel,
+    string PadraoImovel,
+    string? RotuloBusca,
     string? ImagemPrincipalUrl,
     string? ImagemPrincipalAlt,
     int TotalFotos,
@@ -73,7 +80,11 @@ public record ImovelCreateDto(
     bool Ativo,
     List<ImagemCreateDto> Imagens,
     [MaxLength(120)] string? PrecoNota = null,
-    int? OrdemHome = null
+    int? OrdemHome = null,
+    [MaxLength(30)] string? TipoImovel = null,
+    [MaxLength(30)] string? PadraoImovel = null,
+    [MaxLength(80)] string? RotuloBusca = null,
+    [MaxLength(20)] string? GaleriaLayout = null
 );
 
 public record ImovelUpdateDto(
@@ -97,7 +108,11 @@ public record ImovelUpdateDto(
     bool Ativo,
     List<ImagemCreateDto> Imagens,
     [MaxLength(120)] string? PrecoNota = null,
-    int? OrdemHome = null
+    int? OrdemHome = null,
+    [MaxLength(30)] string? TipoImovel = null,
+    [MaxLength(30)] string? PadraoImovel = null,
+    [MaxLength(80)] string? RotuloBusca = null,
+    [MaxLength(20)] string? GaleriaLayout = null
 );
 
 public record ImovelFiltroDto(
