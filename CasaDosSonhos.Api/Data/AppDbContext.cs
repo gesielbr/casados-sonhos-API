@@ -60,11 +60,15 @@ public class AppDbContext : DbContext
             e.Property(x => x.PadraoImovel).IsRequired().HasMaxLength(30).HasDefaultValue("alto-padrao");
             e.Property(x => x.RotuloBusca).HasMaxLength(80);
             e.Property(x => x.GaleriaLayout).HasMaxLength(20);
+            e.Property(x => x.OgImagemUrl).HasMaxLength(500);
+            e.Property(x => x.OgImagemAlt).HasMaxLength(200);
+            e.Property(x => x.OgImagemTipo).HasMaxLength(30);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Imoveis_TipoImovel", "\"TipoImovel\" IN ('casa', 'apartamento', 'terreno', 'cobertura', 'sitio', 'chacara', 'comercial')");
                 t.HasCheckConstraint("CK_Imoveis_PadraoImovel", "\"PadraoImovel\" IN ('luxo', 'alto-padrao', 'padrao')");
                 t.HasCheckConstraint("CK_Imoveis_GaleriaLayout", "\"GaleriaLayout\" IS NULL OR \"GaleriaLayout\" IN ('lateral', 'palco')");
+                t.HasCheckConstraint("CK_Imoveis_OgImagem", "(\"OgImagemUrl\" IS NULL AND \"OgImagemAlt\" IS NULL AND \"OgImagemTipo\" IS NULL AND \"OgImagemLargura\" IS NULL AND \"OgImagemAltura\" IS NULL) OR (\"OgImagemUrl\" IS NOT NULL AND \"OgImagemAlt\" IS NOT NULL AND \"OgImagemTipo\" IN ('image/jpeg', 'image/png', 'image/webp') AND \"OgImagemLargura\" > 0 AND \"OgImagemAltura\" > 0)");
             });
             e.Property(x => x.Preco).HasPrecision(18, 2);
             e.Property(x => x.PrecoNota).HasMaxLength(120);

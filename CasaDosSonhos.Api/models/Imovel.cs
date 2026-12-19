@@ -26,6 +26,16 @@ public class Imovel
 
     public string? GaleriaLayout { get; set; }
 
+    public string? OgImagemUrl { get; set; }
+
+    public string? OgImagemAlt { get; set; }
+
+    public string? OgImagemTipo { get; set; }
+
+    public int? OgImagemLargura { get; set; }
+
+    public int? OgImagemAltura { get; set; }
+
     public Guid? SeloId { get; set; }
 
     public Selo? Selo { get; set; }

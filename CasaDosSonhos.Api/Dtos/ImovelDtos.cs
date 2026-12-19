@@ -15,6 +15,11 @@ public record ImovelResponseDto(
     string PadraoImovel,
     string? RotuloBusca,
     string? GaleriaLayout,
+    string? OgImagemUrl,
+    string? OgImagemAlt,
+    string? OgImagemTipo,
+    int? OgImagemLargura,
+    int? OgImagemAltura,
     Guid? SeloId,
     SeloResponseDto? Selo,
     decimal? Preco,
@@ -53,6 +58,11 @@ public record ImovelCardDto(
     string TipoImovel,
     string PadraoImovel,
     string? RotuloBusca,
+    string? OgImagemUrl,
+    string? OgImagemAlt,
+    string? OgImagemTipo,
+    int? OgImagemLargura,
+    int? OgImagemAltura,
     string? ImagemPrincipalUrl,
     string? ImagemPrincipalAlt,
     int TotalFotos,
@@ -84,7 +94,12 @@ public record ImovelCreateDto(
     [MaxLength(30)] string? TipoImovel = null,
     [MaxLength(30)] string? PadraoImovel = null,
     [MaxLength(80)] string? RotuloBusca = null,
-    [MaxLength(20)] string? GaleriaLayout = null
+    [MaxLength(20)] string? GaleriaLayout = null,
+    [MaxLength(500)] string? OgImagemUrl = null,
+    [MaxLength(200)] string? OgImagemAlt = null,
+    [MaxLength(30)] string? OgImagemTipo = null,
+    [Range(0, 10000)] int? OgImagemLargura = null,
+    [Range(0, 10000)] int? OgImagemAltura = null
 );
 
 public record ImovelUpdateDto(
@@ -112,7 +127,12 @@ public record ImovelUpdateDto(
     [MaxLength(30)] string? TipoImovel = null,
     [MaxLength(30)] string? PadraoImovel = null,
     [MaxLength(80)] string? RotuloBusca = null,
-    [MaxLength(20)] string? GaleriaLayout = null
+    [MaxLength(20)] string? GaleriaLayout = null,
+    [MaxLength(500)] string? OgImagemUrl = null,
+    [MaxLength(200)] string? OgImagemAlt = null,
+    [MaxLength(30)] string? OgImagemTipo = null,
+    [Range(0, 10000)] int? OgImagemLargura = null,
+    [Range(0, 10000)] int? OgImagemAltura = null
 );
 
 public record ImovelFiltroDto(
