@@ -20,14 +20,13 @@ builder.Services.AddScoped<AdminApiKeyEndpointFilter>();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Angular", policy =>
-        policy.SetIsOriginAllowed(origin =>
-   origin.StartsWith("http://127.0.0.1") ||
-   origin.StartsWith("http://localhost") ||
-   origin.EndsWith(".vercel.app") ||
-   origin == "https://www.casadossonhosluxo.com.br" ||
-   origin == "https://casadossonhosluxo.com.br")
-              .AllowAnyHeader()
-              .AllowAnyMethod());
+        policy.WithOrigins(
+                "http://localhost:4200",
+                "http://127.0.0.1:4200",
+                "https://casadossonhosluxo.com.br",
+                "https://www.casadossonhosluxo.com.br")
+            .AllowAnyHeader()
+            .AllowAnyMethod());
 });
 
 var app = builder.Build();
