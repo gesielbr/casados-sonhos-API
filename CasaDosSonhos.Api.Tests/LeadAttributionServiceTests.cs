@@ -2,15 +2,11 @@ using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.Models;
 using CasaDosSonhos.Api.Services;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 
 namespace CasaDosSonhos.Api.Tests;
 
 public class LeadAttributionServiceTests
 {
-    private static readonly Guid CorretorPadraoId =
-        Guid.Parse("155d4beb-7560-42c4-beff-3fc12f7437d0");
-
     private static AppDbContext CriarContexto()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -22,31 +18,48 @@ public class LeadAttributionServiceTests
 
     private static LeadAttributionService CriarServico(AppDbContext context)
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["LeadAttribution:DefaultCorretorId"] = CorretorPadraoId.ToString()
-            })
-            .Build();
+        return new LeadAttributionService(context);
+    }
 
-        return new LeadAttributionService(context, configuration);
+    private static Corretor CriarCorretor(Guid id)
+    {
+        return new Corretor
+        {
+            Id = id,
+            Nome = "Corretor do imóvel"
+        };
+    }
+
+    private static Imovel CriarImovel(
+        Guid id,
+        string slug,
+        Guid corretorId,
+        bool ativo = true)
+    {
+        return new Imovel
+        {
+            Id = id,
+            Codigo = "CDS-TESTE",
+            Slug = slug,
+            Nome = "Casa de teste",
+            Bairro = "Centro",
+            Cidade = "Garopaba",
+            Uf = "SC",
+            CorretorId = corretorId,
+            Ativo = ativo
+        };
     }
 
     [Fact]
-    public async Task ResolverAsync_SemImovel_DeveUsarCorretorPadrao()
+    public async Task ResolverAsync_LeadDaHomeSemImovel_DeveRetornarSemCorretor()
     {
         await using var context = CriarContexto();
-        context.Corretores.Add(new Corretor
-        {
-            Id = CorretorPadraoId,
-            Nome = "Gesiel Souza"
-        });
-        await context.SaveChangesAsync();
 
-        var resultado = await CriarServico(context).ResolverAsync(null, null);
+        var resultado = await CriarServico(context)
+            .ResolverAsync(null, null, "home");
 
         Assert.Null(resultado.ImovelId);
-        Assert.Equal(CorretorPadraoId, resultado.CorretorId);
+        Assert.Null(resultado.CorretorId);
     }
 
     [Fact]
@@ -56,29 +69,33 @@ public class LeadAttributionServiceTests
         var corretorId = Guid.NewGuid();
         var imovelId = Guid.NewGuid();
 
-        context.Corretores.Add(new Corretor
-        {
-            Id = corretorId,
-            Nome = "Corretor do imóvel"
-        });
-        context.Imoveis.Add(new Imovel
-        {
-            Id = imovelId,
-            Codigo = "CDS-0001",
-            Slug = "casa-teste",
-            Nome = "Casa de teste",
-            Bairro = "Centro",
-            Cidade = "Garopaba",
-            Uf = "SC",
-            CorretorId = corretorId
-        });
+        context.Corretores.Add(CriarCorretor(corretorId));
+        context.Imoveis.Add(CriarImovel(imovelId, "casa-teste", corretorId));
         await context.SaveChangesAsync();
 
         var resultado = await CriarServico(context)
-            .ResolverAsync(null, "casa-teste");
+            .ResolverAsync(null, "casa-teste", "imovel");
 
         Assert.Equal(imovelId, resultado.ImovelId);
         Assert.Equal(corretorId, resultado.CorretorId);
+    }
+
+    [Fact]
+    public async Task ResolverAsync_SemImovelForaDaHome_DeveRejeitar()
+    {
+        await using var context = CriarContexto();
+
+        await Assert.ThrowsAsync<LeadAttributionException>(
+            () => CriarServico(context).ResolverAsync(null, null, "imovel"));
+    }
+
+    [Fact]
+    public async Task ResolverAsync_LeadDaHomeComImovelInformado_DeveRejeitar()
+    {
+        await using var context = CriarContexto();
+
+        await Assert.ThrowsAsync<LeadAttributionException>(
+            () => CriarServico(context).ResolverAsync(null, "casa-teste", "home"));
     }
 
     [Fact]
@@ -87,7 +104,16 @@ public class LeadAttributionServiceTests
         await using var context = CriarContexto();
 
         await Assert.ThrowsAsync<LeadAttributionException>(
-            () => CriarServico(context).ResolverAsync(Guid.NewGuid(), null));
+            () => CriarServico(context).ResolverAsync(Guid.NewGuid(), null, "imovel"));
+    }
+
+    [Fact]
+    public async Task ResolverAsync_ComSlugDesconhecido_DeveRejeitar()
+    {
+        await using var context = CriarContexto();
+
+        await Assert.ThrowsAsync<LeadAttributionException>(
+            () => CriarServico(context).ResolverAsync(null, "imovel-inexistente", "imovel"));
     }
 
     [Fact]
@@ -96,44 +122,33 @@ public class LeadAttributionServiceTests
         await using var context = CriarContexto();
         var corretorId = Guid.NewGuid();
 
-        context.Corretores.Add(new Corretor
-        {
-            Id = corretorId,
-            Nome = "Corretor"
-        });
-        context.Imoveis.Add(new Imovel
-        {
-            Id = Guid.NewGuid(),
-            Codigo = "CDS-0002",
-            Slug = "imovel-inativo",
-            Nome = "Imóvel inativo",
-            Bairro = "Centro",
-            Cidade = "Garopaba",
-            Uf = "SC",
-            CorretorId = corretorId,
-            Ativo = false
-        });
+        context.Corretores.Add(CriarCorretor(corretorId));
+        context.Imoveis.Add(CriarImovel(
+            Guid.NewGuid(),
+            "imovel-inativo",
+            corretorId,
+            ativo: false));
         await context.SaveChangesAsync();
 
         await Assert.ThrowsAsync<LeadAttributionException>(
-            () => CriarServico(context).ResolverAsync(null, "imovel-inativo"));
+            () => CriarServico(context).ResolverAsync(null, "imovel-inativo", "imovel"));
     }
 
     [Fact]
-    public async Task ResolverAsync_SlugDesconhecido_DeveUsarCorretorPadrao()
+    public async Task ResolverAsync_ComCorretorInvalido_DeveRejeitar()
     {
         await using var context = CriarContexto();
-        context.Corretores.Add(new Corretor
-        {
-            Id = CorretorPadraoId,
-            Nome = "Gesiel Souza"
-        });
+
+        context.Imoveis.Add(CriarImovel(
+            Guid.NewGuid(),
+            "casa-sem-corretor-valido",
+            Guid.NewGuid()));
         await context.SaveChangesAsync();
 
-        var resultado = await CriarServico(context)
-            .ResolverAsync(null, "imovel-ainda-nao-cadastrado");
-
-        Assert.Null(resultado.ImovelId);
-        Assert.Equal(CorretorPadraoId, resultado.CorretorId);
+        await Assert.ThrowsAsync<LeadAttributionException>(
+            () => CriarServico(context).ResolverAsync(
+                null,
+                "casa-sem-corretor-valido",
+                "imovel"));
     }
 }

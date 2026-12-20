@@ -6,27 +6,48 @@ namespace CasaDosSonhos.Api.Services;
 
 public sealed class LeadAttributionException(string message) : Exception(message);
 
-public sealed record LeadAttributionResult(Guid? ImovelId, Guid CorretorId);
+public sealed record LeadAttributionResult(Guid? ImovelId, Guid? CorretorId);
 
 public class LeadAttributionService
 {
     private readonly AppDbContext _context;
-    private readonly IConfiguration _configuration;
 
-    public LeadAttributionService(
-        AppDbContext context,
-        IConfiguration configuration)
+    public LeadAttributionService(AppDbContext context)
     {
         _context = context;
-        _configuration = configuration;
     }
 
     public async Task<LeadAttributionResult> ResolverAsync(
         Guid? imovelId,
         string? imovelSlug,
+        string? formularioDeOrigem,
         CancellationToken cancellationToken = default)
     {
-        Imovel? imovel = null;
+        var origem = formularioDeOrigem?.Trim();
+        var ehLeadDaHome = string.Equals(
+            origem,
+            "home",
+            StringComparison.OrdinalIgnoreCase);
+        var temImovelInformado =
+            imovelId.HasValue ||
+            !string.IsNullOrWhiteSpace(imovelSlug);
+
+        if (!temImovelInformado)
+        {
+            if (ehLeadDaHome)
+                return new LeadAttributionResult(null, null);
+
+            throw new LeadAttributionException(
+                "Informe o imóvel para associar o lead a um corretor.");
+        }
+
+        if (ehLeadDaHome)
+        {
+            throw new LeadAttributionException(
+                "Lead da home não deve ser associado a um imóvel.");
+        }
+
+        Imovel? imovel;
 
         if (imovelId.HasValue)
         {
@@ -36,50 +57,33 @@ public class LeadAttributionService
             if (imovel is null)
                 throw new LeadAttributionException("O imóvel informado não foi encontrado.");
 
-            if (!imovel.Ativo)
-                throw new LeadAttributionException("O imóvel informado não está disponível.");
-
             if (!string.IsNullOrWhiteSpace(imovelSlug) &&
                 !string.Equals(imovel.Slug, imovelSlug.Trim(), StringComparison.OrdinalIgnoreCase))
                 throw new LeadAttributionException("O identificador e o slug do imóvel não correspondem.");
         }
-        else if (!string.IsNullOrWhiteSpace(imovelSlug))
+        else
         {
-            var slug = imovelSlug.Trim().ToLowerInvariant();
+            var slug = imovelSlug!.Trim().ToLowerInvariant();
 
             imovel = await _context.Imoveis
                 .FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
 
-            if (imovel is not null && !imovel.Ativo)
-                throw new LeadAttributionException("O imóvel informado não está disponível.");
+            if (imovel is null)
+                throw new LeadAttributionException("O imóvel informado não foi encontrado.");
         }
 
-        if (imovel is not null)
+        if (!imovel.Ativo)
+            throw new LeadAttributionException("O imóvel informado não está disponível.");
+
+        var corretorDoImovelExiste = await _context.Corretores
+            .AnyAsync(c => c.Id == imovel.CorretorId, cancellationToken);
+
+        if (!corretorDoImovelExiste)
         {
-            var corretorDoImovelExiste = await _context.Corretores
-                .AnyAsync(c => c.Id == imovel.CorretorId, cancellationToken);
-
-            if (!corretorDoImovelExiste)
-                throw new InvalidOperationException(
-                    "O imóvel encontrado possui um corretor inválido.");
-
-            return new LeadAttributionResult(imovel.Id, imovel.CorretorId);
+            throw new LeadAttributionException(
+                "O imóvel informado não possui um corretor válido.");
         }
 
-        var corretorPadraoConfigurado =
-            _configuration["LeadAttribution:DefaultCorretorId"];
-
-        if (!Guid.TryParse(corretorPadraoConfigurado, out var corretorPadraoId))
-            throw new InvalidOperationException(
-                "LeadAttribution:DefaultCorretorId não foi configurado corretamente.");
-
-        var corretorPadraoExiste = await _context.Corretores
-            .AnyAsync(c => c.Id == corretorPadraoId, cancellationToken);
-
-        if (!corretorPadraoExiste)
-            throw new InvalidOperationException(
-                "O corretor padrão configurado não existe no banco de dados.");
-
-        return new LeadAttributionResult(null, corretorPadraoId);
+        return new LeadAttributionResult(imovel.Id, imovel.CorretorId);
     }
 }

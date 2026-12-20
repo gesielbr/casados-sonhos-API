@@ -80,6 +80,7 @@ public class LeadsController : ControllerBase
             atribuicao = await _leadAttributionService.ResolverAsync(
                 dto.ImovelId,
                 dto.ImovelSlug,
+                dto.FormularioDeOrigem,
                 cancellationToken);
         }
         catch (LeadAttributionException ex)
