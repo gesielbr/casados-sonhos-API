@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using CasaDosSonhos.Api.Models;
 
@@ -67,11 +69,11 @@ public class HubSpotService
         if (partesNome.Length > 1)
             propriedades["lastname"] = string.Join(" ", partesNome.Skip(1));
 
-        AdicionarSePreenchido(propriedades, "tipo_de_interesse", lead.TipoDeInteresse);
+        AdicionarSePreenchido(propriedades, "tipo_de_interesse", NormalizarTipoDeInteresse(lead.TipoDeInteresse));
         AdicionarSePreenchido(propriedades, "imovel_de_interesse", lead.ImovelDeInteresse);
-        AdicionarSePreenchido(propriedades, "formulario_de_origem", lead.FormularioDeOrigem);
-        AdicionarSePreenchido(propriedades, "origem_do_lead", lead.OrigemDoLead);
-        AdicionarSePreenchido(propriedades, "faixa_de_investimento", lead.FaixaDeInvestimento);
+        AdicionarSePreenchido(propriedades, "formulario_de_origem", NormalizarFormularioDeOrigem(lead.FormularioDeOrigem));
+        AdicionarSePreenchido(propriedades, "origem_do_lead", NormalizarOrigemDoLead(lead.OrigemDoLead));
+        AdicionarSePreenchido(propriedades, "faixa_de_investimento", NormalizarFaixaDeInvestimento(lead.FaixaDeInvestimento));
 
         var busca = new
         {
@@ -396,6 +398,89 @@ public class HubSpotService
             .GetString()!;
     }
 
+    private static string? NormalizarFormularioDeOrigem(string? valor) =>
+        ChaveEnum(valor) switch
+        {
+            "home" => "home",
+            "imovel" or "pagina_do_imovel" or "pagina_imovel" or "property" =>
+                "pagina_do_imovel",
+            _ => null
+        };
+
+    private static string? NormalizarOrigemDoLead(string? valor) =>
+        ChaveEnum(valor) switch
+        {
+            null => null,
+            "google_ads" => "google_ads",
+            "meta_ads" => "meta_ads",
+            "google_organico" or "busca_organica_google" or "busca_organica" =>
+                "busca_organica_google",
+            "direto" or "acesso_direto" => "acesso_direto",
+            "instagram_organico" => "instagram_organico",
+            "indicacao" => "indicação",
+            _ => "outros"
+        };
+
+    private static string? NormalizarTipoDeInteresse(string? valor) =>
+        ChaveEnum(valor) switch
+        {
+            "comprar" or "comprar_imovel" or "compra" => "Comprar imóvel",
+            "vender" or "vender_imovel" or "venda" => "Vender imóvel",
+            "agendar_visita" or "visita" => "Agendar visita",
+            "solicitar_informacoes" or "solicitar_informacao" or "informacoes" =>
+                "Solicitar informações",
+            _ => null
+        };
+
+    private static string? NormalizarFaixaDeInvestimento(string? valor) =>
+        ChaveEnum(valor) switch
+        {
+            "ate_200_mil" or "ate_r_200_mil" => "ate_200_mil",
+            "200_mil_a_300_mil" or "r_200_mil_a_r_300_mil" => "200_mil_a_300_mil",
+            "300_mil_ate_500_mil" or "r_300_mil_ate_r_500_mil" => "300_mil_ate_500_mil",
+            "500_mil_a_1_milhao" or "r_500_mil_a_r_1_milhao" => "500_mil_a_1_milhao",
+            "1_milhao_a_2_milhoes" or "r_1_milhao_a_r_2_milhoes" => "1_milhao_a_2_milhoes",
+            "2_milhoes_a_5_milhoes" or "r_2_milhoes_a_r_5_milhoes" => "2_milhoes_a_5_milhoes",
+            "acima_5_milhoes" or "acima_de_r_5_milhoes" => "acima_5_milhoes",
+            "ainda_nao_definido" => "ainda_nao_definido",
+            _ => null
+        };
+
+    private static string? ChaveEnum(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+            return null;
+
+        var normalizado = valor.Trim()
+            .ToLowerInvariant()
+            .Normalize(NormalizationForm.FormD);
+
+        var builder = new StringBuilder(normalizado.Length);
+        var ultimoSeparador = true;
+
+        foreach (var caractere in normalizado)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(caractere) ==
+                UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (char.IsLetterOrDigit(caractere))
+            {
+                builder.Append(caractere);
+                ultimoSeparador = false;
+            }
+            else if (!ultimoSeparador)
+            {
+                builder.Append('_');
+                ultimoSeparador = true;
+            }
+        }
+
+        var chave = builder.ToString().Trim('_');
+        return chave.Length == 0 ? null : chave;
+    }
     private static void AdicionarSePreenchido(
         Dictionary<string, string> propriedades,
         string chave,

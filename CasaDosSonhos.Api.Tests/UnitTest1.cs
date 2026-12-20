@@ -289,6 +289,111 @@ public class HubSpotServiceTests
         Assert.Equal(HttpMethod.Post, handler.Requisicoes[0].Method);
         Assert.Equal(HttpMethod.Get, handler.Requisicoes[1].Method);
     }
+    [Fact]
+    public async Task SincronizarContatoAsync_DeveNormalizarEnumsParaOCrm()
+    {
+        var handler = new FakeHttpMessageHandler(request =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                return CriarResposta(HttpStatusCode.OK,
+                    """
+                    {
+                        "results": [
+                            {
+                                "id": "123456",
+                                "properties": {
+                                    "email": "lead@example.com"
+                                }
+                            }
+                        ]
+                    }
+                    """);
+            }
+
+            return CriarResposta(HttpStatusCode.OK,
+                """
+                {
+                    "id": "123456"
+                }
+                """);
+        });
+
+        var service = CriarServico(handler);
+        var lead = CriarLead("lead@example.com");
+        lead.TipoDeInteresse = "comprar";
+        lead.ImovelDeInteresse = "Casa Horizonte";
+        lead.FormularioDeOrigem = "imovel";
+        lead.OrigemDoLead = "google_organico";
+        lead.FaixaDeInvestimento = "1_milhao_a_2_milhoes";
+
+        var contactId = await service.SincronizarContatoAsync(lead);
+
+        Assert.Equal("123456", contactId);
+
+        using var documento = JsonDocument.Parse(
+            await handler.Requisicoes[1].Content!.ReadAsStringAsync());
+
+        var propriedades = documento.RootElement.GetProperty("properties");
+
+        Assert.Equal("Comprar imóvel", propriedades.GetProperty("tipo_de_interesse").GetString());
+        Assert.Equal("Casa Horizonte", propriedades.GetProperty("imovel_de_interesse").GetString());
+        Assert.Equal("pagina_do_imovel", propriedades.GetProperty("formulario_de_origem").GetString());
+        Assert.Equal("busca_organica_google", propriedades.GetProperty("origem_do_lead").GetString());
+        Assert.Equal("1_milhao_a_2_milhoes", propriedades.GetProperty("faixa_de_investimento").GetString());
+    }
+
+    [Fact]
+    public async Task SincronizarContatoAsync_DeveOmitirEnumsDesconhecidosEUsarOutrosNaOrigem()
+    {
+        var handler = new FakeHttpMessageHandler(request =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                return CriarResposta(HttpStatusCode.OK,
+                    """
+                    {
+                        "results": [
+                            {
+                                "id": "123456",
+                                "properties": {
+                                    "email": "lead@example.com"
+                                }
+                            }
+                        ]
+                    }
+                    """);
+            }
+
+            return CriarResposta(HttpStatusCode.OK,
+                """
+                {
+                    "id": "123456"
+                }
+                """);
+        });
+
+        var service = CriarServico(handler);
+        var lead = CriarLead("lead@example.com");
+        lead.TipoDeInteresse = "valor_desconhecido";
+        lead.FormularioDeOrigem = "desconhecido";
+        lead.OrigemDoLead = "whatsapp";
+        lead.FaixaDeInvestimento = "faixa_invalida";
+
+        var contactId = await service.SincronizarContatoAsync(lead);
+
+        Assert.Equal("123456", contactId);
+
+        using var documento = JsonDocument.Parse(
+            await handler.Requisicoes[1].Content!.ReadAsStringAsync());
+
+        var propriedades = documento.RootElement.GetProperty("properties");
+
+        Assert.False(propriedades.TryGetProperty("tipo_de_interesse", out _));
+        Assert.False(propriedades.TryGetProperty("formulario_de_origem", out _));
+        Assert.False(propriedades.TryGetProperty("faixa_de_investimento", out _));
+        Assert.Equal("outros", propriedades.GetProperty("origem_do_lead").GetString());
+    }
     private static HubSpotService CriarServico(FakeHttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler);
