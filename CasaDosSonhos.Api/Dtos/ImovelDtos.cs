@@ -36,7 +36,7 @@ public record ImovelResponseDto(
     string? DescricaoParagrafo4,
     List<string> Destaques,
     Guid CorretorId,
-    CorretorResponseDto? Corretor,
+    CorretorPublicoDto? Corretor,
     bool Ativo,
     int? OrdemHome,
     DateTime CreatedAt,

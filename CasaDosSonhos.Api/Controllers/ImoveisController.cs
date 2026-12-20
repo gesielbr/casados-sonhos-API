@@ -232,7 +232,7 @@ public class ImoveisController : ControllerBase
             i.DescricaoParagrafo1, i.DescricaoParagrafo2, i.DescricaoParagrafo3, i.DescricaoParagrafo4,
             i.Destaques,
             i.CorretorId,
-            i.Corretor == null ? null : new CorretorResponseDto(i.Corretor.Id, i.Corretor.Nome, i.Corretor.Cargo, i.Corretor.FotoUrl, i.Corretor.Creci, i.Corretor.Telefone),
+            i.Corretor == null ? null : new CorretorPublicoDto(i.Corretor.Id, i.Corretor.Nome, i.Corretor.Cargo, i.Corretor.FotoUrl, i.Corretor.Creci),
             i.Ativo, i.OrdemHome, i.CreatedAt,
             i.Imagens.OrderBy(img => img.Ordem).Select(img => new ImagemResponseDto(img.Id, img.ImovelId, img.Tipo, img.Ordem, img.IsPrincipal, img.Legenda, img.Alt, img.Url, img.FileName)).ToList());
     }

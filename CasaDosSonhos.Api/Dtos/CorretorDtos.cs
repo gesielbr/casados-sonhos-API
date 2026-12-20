@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace CasaDosSonhos.Api.DTOs;
 
@@ -9,6 +9,14 @@ public record CorretorResponseDto(
     string? FotoUrl,
     string Creci,
     string Telefone
+);
+
+public record CorretorPublicoDto(
+    Guid Id,
+    string Nome,
+    string? Cargo,
+    string? FotoUrl,
+    string Creci
 );
 
 public record CorretorCreateDto(

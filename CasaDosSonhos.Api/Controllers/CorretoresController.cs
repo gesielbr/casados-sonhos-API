@@ -15,6 +15,7 @@ public class CorretoresController : ControllerBase
     public CorretoresController(AppDbContext context) => _context = context;
 
     [HttpGet]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<ActionResult<List<CorretorResponseDto>>> Listar()
     {
         var lista = await _context.Corretores.OrderBy(c => c.Nome).ToListAsync();
@@ -22,6 +23,7 @@ public class CorretoresController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<ActionResult<CorretorResponseDto>> GetPorId(Guid id)
     {
         var c = await _context.Corretores.FindAsync(id);
