@@ -5,6 +5,7 @@ using CasaDosSonhos.Api.Models;
 using CasaDosSonhos.Api.Security;
 using CasaDosSonhos.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CasaDosSonhos.Api.Controllers;
@@ -62,10 +63,16 @@ public class LeadsController : ControllerBase
     }
 
     [HttpPost]
+    [EnableRateLimiting("leads")]
     public async Task<ActionResult<LeadResponseDto>> Criar(
         LeadCreateDto dto,
         CancellationToken cancellationToken)
     {
+        if (!string.IsNullOrWhiteSpace(dto.Website))
+        {
+            return BadRequest(new { erro = "Não foi possível enviar sua mensagem." });
+        }
+
         LeadAttributionResult atribuicao;
 
         try
@@ -78,6 +85,28 @@ public class LeadsController : ControllerBase
         catch (LeadAttributionException ex)
         {
             return BadRequest(new { erro = ex.Message });
+        }
+
+        var limiteDedupe = DateTime.UtcNow.AddMinutes(-5);
+        var emailNormalizado = dto.Email.Trim().ToLowerInvariant();
+        var telefoneDigitos = SomenteDigitos(dto.Telefone);
+
+        var recentes = await _context.Leads
+            .Where(l => l.CreatedAt >= limiteDedupe && l.ImovelId == atribuicao.ImovelId)
+            .OrderByDescending(l => l.CreatedAt)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        var duplicado = recentes.FirstOrDefault(l =>
+            string.Equals(l.Email?.Trim(), emailNormalizado, StringComparison.OrdinalIgnoreCase) ||
+            SomenteDigitos(l.Telefone) == telefoneDigitos);
+
+        if (duplicado != null)
+        {
+            return CreatedAtAction(
+                nameof(GetPorId),
+                new { id = duplicado.Id },
+                ToResponseDto(duplicado));
         }
 
         var lead = new Lead
@@ -183,6 +212,12 @@ public class LeadsController : ControllerBase
             nameof(GetPorId),
             new { id = lead.Id },
             ToResponseDto(lead));
+    }
+
+    private static string SomenteDigitos(string? valor)
+    {
+        var digitos = new string((valor ?? string.Empty).Where(char.IsDigit).ToArray());
+        return digitos.StartsWith("00") ? digitos[2..] : digitos;
     }
 
     private async Task RegistrarLogAsync(

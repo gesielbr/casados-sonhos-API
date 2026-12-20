@@ -3,9 +3,36 @@ using CasaDosSonhos.Api.Security;
 using CasaDosSonhos.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("leads", httpContext =>
+    {
+        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        var ip = forwardedFor?.Split(',')[0].Trim();
+
+        if (string.IsNullOrWhiteSpace(ip))
+        {
+            ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        }
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            ip,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0
+            });
+    });
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -39,6 +66,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("Angular");
 app.UseStaticFiles();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.MapGet("/api/db-check", async (AppDbContext db, ILogger<Program> logger) =>

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CasaDosSonhos.Api.Validation;
 
 namespace CasaDosSonhos.Api.DTOs;
 
@@ -38,9 +39,9 @@ public record LeadResponseDto(
 
 public record LeadCreateDto(
     [Required, MaxLength(100)] string Nome,
-    [Required, MaxLength(30)] string Telefone,
+    [Required, MaxLength(30), InternationalPhone(ErrorMessage = "Informe um telefone valido com codigo do pais, se for internacional.")] string Telefone,
     [Required, EmailAddress, MaxLength(100)] string Email,
-    string? Mensagem,
+    [MaxLength(2000)] string? Mensagem,
     Guid? ImovelId,
     Guid? CorretorId,
     [MaxLength(100)] string? Canal,
@@ -65,7 +66,8 @@ public record LeadCreateDto(
     [MaxLength(100)] string? FormularioDeOrigem,
     [MaxLength(100)] string? OrigemDoLead,
     [MaxLength(100)] string? FaixaDeInvestimento,
-    [MaxLength(150)] string? ImovelSlug
+    [MaxLength(150)] string? ImovelSlug,
+    [MaxLength(200)] string? Website
 );
 
 
