@@ -15,6 +15,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddHttpClient<HubSpotService>();
 builder.Services.AddScoped<LeadAttributionService>();
 builder.Services.AddScoped<AdminApiKeyFilter>();
+builder.Services.AddScoped<AdminApiKeyEndpointFilter>();
 
 builder.Services.AddCors(options =>
 {
@@ -53,6 +54,6 @@ app.MapGet("/api/db-check", async (AppDbContext db, ILogger<Program> logger) =>
                 logger.LogError("Falha na verificação de conexão com o banco. Tipo de erro: {TipoErro}", ex.GetType().Name);
         return Results.Json(new { erro = "Não foi possível verificar a conexão com o banco de dados." }, statusCode: 500);
     }
-});
+}).AddEndpointFilter<AdminApiKeyEndpointFilter>();
 
 app.Run();

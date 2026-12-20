@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -9,16 +7,17 @@ namespace CasaDosSonhos.Api.Security;
 
 public sealed class AdminApiKeyFilter(IConfiguration configuration) : IAsyncActionFilter
 {
-    public const string HeaderName = "X-Admin-Api-Key";
+    public const string HeaderName = AdminApiKeyValidator.HeaderName;
 
     public async Task OnActionExecutionAsync(
         ActionExecutingContext context,
         ActionExecutionDelegate next)
     {
-        var expected = configuration["AdminApiKey"]
-            ?? configuration["ADMIN_API_KEY"];
+        var validation = AdminApiKeyValidator.Validate(
+            configuration,
+            context.HttpContext.Request.Headers[HeaderName].ToString());
 
-        if (string.IsNullOrWhiteSpace(expected))
+        if (validation == AdminApiKeyValidationResult.MissingConfiguration)
         {
             context.Result = new ObjectResult(new
             {
@@ -30,8 +29,7 @@ public sealed class AdminApiKeyFilter(IConfiguration configuration) : IAsyncActi
             return;
         }
 
-        var provided = context.HttpContext.Request.Headers[HeaderName].ToString();
-        if (!IsValid(provided, expected))
+        if (validation == AdminApiKeyValidationResult.Invalid)
         {
             context.Result = new ObjectResult(new
             {
@@ -44,12 +42,5 @@ public sealed class AdminApiKeyFilter(IConfiguration configuration) : IAsyncActi
         }
 
         await next();
-    }
-
-    private static bool IsValid(string provided, string expected)
-    {
-        var providedHash = SHA256.HashData(Encoding.UTF8.GetBytes(provided.Trim()));
-        var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(expected.Trim()));
-        return CryptographicOperations.FixedTimeEquals(providedHash, expectedHash);
     }
 }
