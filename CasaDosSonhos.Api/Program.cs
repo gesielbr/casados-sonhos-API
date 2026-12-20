@@ -51,7 +51,8 @@ builder.Services.AddCors(options =>
                 "http://localhost:4200",
                 "http://127.0.0.1:4200",
                 "https://casadossonhosluxo.com.br",
-                "https://www.casadossonhosluxo.com.br")
+                "https://www.casadossonhosluxo.com.br",
+                "https://casa-dos-sonhos-angular-orca.vercel.app")
             .AllowAnyHeader()
             .AllowAnyMethod());
 });
