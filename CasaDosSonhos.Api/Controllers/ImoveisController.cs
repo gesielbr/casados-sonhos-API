@@ -31,7 +31,7 @@ public class ImoveisController : ControllerBase
         if (filtro.PrecoMin.HasValue) query = query.Where(i => i.Preco >= filtro.PrecoMin.Value);
         if (filtro.PrecoMax.HasValue) query = query.Where(i => i.Preco <= filtro.PrecoMax.Value);
         if (filtro.SuitesMin.HasValue) query = query.Where(i => i.Suites >= filtro.SuitesMin.Value);
-        if (filtro.Ativo.HasValue) query = query.Where(i => i.Ativo == filtro.Ativo.Value);
+        query = query.Where(i => i.Ativo);
 
         var totalItens = await query.CountAsync();
         var pagina = Math.Max(1, filtro.Pagina);
@@ -45,7 +45,7 @@ public class ImoveisController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ImovelResponseDto>> GetPorId(Guid id)
     {
-        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Id == id);
+        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Id == id && i.Ativo);
         if (imovel == null) return NotFound();
         return Ok(ToResponseDto(imovel));
     }
@@ -53,7 +53,7 @@ public class ImoveisController : ControllerBase
     [HttpGet("slug/{slug}")]
     public async Task<ActionResult<ImovelResponseDto>> GetPorSlug(string slug)
     {
-        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Slug == slug);
+        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Slug == slug && i.Ativo);
         if (imovel == null) return NotFound();
         return Ok(ToResponseDto(imovel));
     }
@@ -61,7 +61,7 @@ public class ImoveisController : ControllerBase
     [HttpGet("codigo/{codigo}")]
     public async Task<ActionResult<ImovelResponseDto>> GetPorCodigo(string codigo)
     {
-        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Codigo == codigo);
+        var imovel = await _context.Imoveis.Include(i => i.Selo).Include(i => i.Corretor).Include(i => i.Imagens).FirstOrDefaultAsync(i => i.Codigo == codigo && i.Ativo);
         if (imovel == null) return NotFound();
         return Ok(ToResponseDto(imovel));
     }
@@ -232,7 +232,7 @@ public class ImoveisController : ControllerBase
             i.DescricaoParagrafo1, i.DescricaoParagrafo2, i.DescricaoParagrafo3, i.DescricaoParagrafo4,
             i.Destaques,
             i.CorretorId,
-            i.Corretor == null ? null : new CorretorPublicoDto(i.Corretor.Id, i.Corretor.Nome, i.Corretor.Cargo, i.Corretor.FotoUrl, i.Corretor.Creci),
+            new CorretorPublicoDto(i.Corretor.Id, i.Corretor.Nome, i.Corretor.Cargo, i.Corretor.FotoUrl, i.Corretor.Creci),
             i.Ativo, i.OrdemHome, i.CreatedAt,
             i.Imagens.OrderBy(img => img.Ordem).Select(img => new ImagemResponseDto(img.Id, img.ImovelId, img.Tipo, img.Ordem, img.IsPrincipal, img.Legenda, img.Alt, img.Url, img.FileName)).ToList());
     }
@@ -240,7 +240,7 @@ public class ImoveisController : ControllerBase
     private static ImovelCardDto ToCardDto(Imovel i)
     {
         var principal = i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault(img => img.IsPrincipal) ?? i.Imagens.OrderBy(img => img.Ordem).FirstOrDefault();
-        return new ImovelCardDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Selo?.Nome, i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Bairro, i.Cidade, i.Uf, i.TipoImovel, i.PadraoImovel, i.RotuloBusca, i.OgImagemUrl, i.OgImagemAlt, i.OgImagemTipo, i.OgImagemLargura, i.OgImagemAltura, i.SeoTitulo, i.SeoDescricao, principal?.Url, principal?.Alt, i.Imagens.Count, i.OrdemHome);
+        return new ImovelCardDto(i.Id, i.Codigo, i.Slug, i.Nome, i.Selo?.Nome, i.Preco, i.PrecoNota, i.Suites, i.AreaConstruida, i.Vagas, i.Bairro, i.Cidade, i.Uf, i.TipoImovel, i.PadraoImovel, i.RotuloBusca, i.OgImagemUrl, i.OgImagemAlt, i.OgImagemTipo, i.OgImagemLargura, i.OgImagemAltura, i.SeoTitulo, i.SeoDescricao, principal?.Url, principal?.Alt, i.Imagens.Count, i.OrdemHome, i.CorretorId);
     }
 
     private static string GerarSlug(string nome)

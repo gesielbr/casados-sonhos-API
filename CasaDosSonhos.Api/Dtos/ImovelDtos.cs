@@ -36,7 +36,7 @@ public record ImovelResponseDto(
     string? DescricaoParagrafo4,
     List<string> Destaques,
     Guid CorretorId,
-    CorretorPublicoDto? Corretor,
+    CorretorPublicoDto Corretor,
     bool Ativo,
     int? OrdemHome,
     DateTime CreatedAt,
@@ -70,7 +70,8 @@ public record ImovelCardDto(
     string? ImagemPrincipalUrl,
     string? ImagemPrincipalAlt,
     int TotalFotos,
-    int? OrdemHome
+    int? OrdemHome,
+    Guid CorretorId
 );
 
 public record ImovelCreateDto(
