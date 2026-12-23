@@ -10,7 +10,11 @@ public class WebhookLog
 
     public Guid? LeadId { get; set; }
 
+    public Lead? Lead { get; set; }
+
     public Guid? EventoId { get; set; }
+
+    public Evento? Evento { get; set; }
 
     public string? Payload { get; set; }
 
@@ -20,5 +24,15 @@ public class WebhookLog
 
     public string? Resposta { get; set; }
 
+    public int? HttpStatusCode { get; set; }
+
+    public DateTime? UltimaTentativaEm { get; set; }
+
+    public DateTime? ProximaTentativaEm { get; set; }
+
+    public string? IdempotencyKey { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

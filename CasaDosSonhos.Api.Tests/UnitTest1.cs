@@ -394,6 +394,98 @@ public class HubSpotServiceTests
         Assert.False(propriedades.TryGetProperty("faixa_de_investimento", out _));
         Assert.Equal("outros", propriedades.GetProperty("origem_do_lead").GetString());
     }
+    [Fact]
+    public async Task CriarNegocioAsync_DeveEnriquecerNegocioComImovelEAtribuicao()
+    {
+        var handler = new FakeHttpMessageHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith(
+                    "/deals/search",
+                    StringComparison.Ordinal))
+            {
+                return CriarResposta(
+                    HttpStatusCode.OK,
+                    """{"results":[]}""");
+            }
+
+            return CriarResposta(
+                HttpStatusCode.OK,
+                """{"id":"999"}""");
+        });
+
+        var service = CriarServico(handler);
+        var lead = CriarLead("lead@example.com");
+        lead.TipoDeInteresse = "comprar";
+        lead.ImovelDeInteresse = "Casa Horizonte";
+        lead.FormularioDeOrigem = "imovel";
+        lead.OrigemDoLead = "google_ads";
+        lead.FaixaDeInvestimento = "1_milhao_a_2_milhoes";
+        lead.Canal = "paid_search";
+        lead.UtmSource = "google";
+        lead.UtmMedium = "cpc";
+        lead.UtmCampaign = "casa_horizonte";
+        lead.Mensagem = "Quero visitar.";
+        lead.PaginaDeOrigem = "https://www.casadossonhosluxo.com.br/imovel/casa-horizonte";
+        lead.Referrer = "https://www.google.com.br/";
+        lead.VisitorId = "visitor-teste";
+        lead.UserCity = "Imbituba";
+        lead.UserRegion = "SC";
+        lead.UserCountry = "BR";
+        lead.CreatedAt = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+        lead.Imovel = new Imovel
+        {
+            Codigo = "CDS-0001",
+            Slug = "casa-horizonte",
+            Nome = "Casa Horizonte",
+            Cidade = "Garopaba",
+            Uf = "SC",
+            Bairro = "Centro",
+            TipoImovel = "casa",
+            Preco = 1500000m
+        };
+        lead.Corretor = new Corretor
+        {
+            Nome = "Gesiel Souza",
+            Creci = "12345", HubspotOwnerId = "777"
+        };
+
+        var negocioId = await service.CriarNegocioAsync(lead, "123456");
+
+        Assert.Equal("999", negocioId);
+
+        using var documento = JsonDocument.Parse(
+            await handler.Requisicoes[1].Content!.ReadAsStringAsync());
+        var propriedades = documento.RootElement.GetProperty("properties");
+
+        Assert.Equal("1500000.00", propriedades.GetProperty("amount").GetString());
+        Assert.Equal("1500000.00", propriedades.GetProperty("asking_price").GetString());
+        Assert.Equal("online_ads", propriedades.GetProperty("deal_source").GetString());
+        Assert.Equal(
+            "house",
+            propriedades.GetProperty("negotiated_property_type").GetString());
+
+        var dataEsperada = new DateTimeOffset(
+                new DateTime(2027, 3, 22, 0, 0, 0, DateTimeKind.Utc))
+            .ToUnixTimeMilliseconds()
+            .ToString();
+        Assert.Equal(dataEsperada, propriedades.GetProperty("closedate").GetString());
+        Assert.Equal(
+            dataEsperada,
+            propriedades.GetProperty("expected_closing_date").GetString());
+
+        var descricao = propriedades.GetProperty("description").GetString();
+        Assert.Contains("Corretor respons\u00E1vel: Gesiel Souza", descricao);
+        Assert.Contains("UTM campaign: casa_horizonte", descricao);
+        Assert.Equal("777", propriedades.GetProperty("hubspot_owner_id").GetString());
+        Assert.Equal("newbusiness", propriedades.GetProperty("dealtype").GetString());
+        Assert.Contains("Pagina de origem: https://www.casadossonhosluxo.com.br/imovel/casa-horizonte", descricao);
+        Assert.Contains("VisitorId: visitor-teste", descricao);
+        Assert.Contains("Imbituba", descricao);
+        Assert.Contains(
+            "https://www.casadossonhosluxo.com.br/imovel/casa-horizonte",
+            descricao);
+    }
+
     private static HubSpotService CriarServico(FakeHttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler);

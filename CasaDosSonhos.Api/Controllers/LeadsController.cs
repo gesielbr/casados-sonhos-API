@@ -141,13 +141,26 @@ public class LeadsController : ControllerBase
             FormularioDeOrigem = dto.FormularioDeOrigem,
             OrigemDoLead = dto.OrigemDoLead,
             FaixaDeInvestimento = dto.FaixaDeInvestimento,
+            PaginaDeOrigem = dto.PaginaDeOrigem,
+            Referrer = dto.Referrer,
+            VisitorId = dto.VisitorId,
+            UserCity = dto.UserCity,
+            UserRegion = dto.UserRegion,
+            UserCountry = dto.UserCountry,
+            HubspotSyncStatus = "Pendente",
             Status = "Novo",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
+
+        lead.Imovel = atribuicao.Imovel;
+        lead.Corretor = atribuicao.Corretor;
 
         // 1. Salva o lead no Neon antes de chamar o HubSpot.
         _context.Leads.Add(lead);
         await _context.SaveChangesAsync(cancellationToken);
+
+        var negocio = await CriarNegocioLocalAsync(lead, cancellationToken);
 
         // 2. Sincroniza o contato no HubSpot.
         string contactId;
@@ -160,11 +173,20 @@ public class LeadsController : ControllerBase
         }
         catch (Exception ex)
         {
+            lead.HubspotSyncStatus = "Falha";
+            lead.HubspotUltimoErro = DescreverFalha(ex);
+            lead.UpdatedAt = DateTime.UtcNow;
+            negocio.StatusSincronizacao = "Falha";
+            negocio.UltimoErroSincronizacao = lead.HubspotUltimoErro;
+            negocio.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
             await RegistrarLogAsync(
                 lead.Id,
                 "SincronizarContato",
                 "Falha",
-                DescreverFalha(ex));
+                DescreverFalha(ex),
+                ObterHttpStatusCode(ex));
 
             return CreatedAtAction(
                 nameof(GetPorId),
@@ -174,6 +196,13 @@ public class LeadsController : ControllerBase
 
         // Guarda o ID do contato no Neon.
         lead.HubspotContactId = contactId;
+        lead.HubspotSyncStatus = "Parcial";
+        lead.HubspotUltimoErro = null;
+        lead.UpdatedAt = DateTime.UtcNow;
+        negocio.HubspotContactId = contactId;
+        negocio.StatusSincronizacao = "Parcial";
+        negocio.UltimoErroSincronizacao = null;
+        negocio.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -191,6 +220,16 @@ public class LeadsController : ControllerBase
                 contactId,
                 cancellationToken);
             lead.HubspotDealId = dealId;
+            lead.HubspotSyncStatus = "Sincronizado";
+            lead.HubspotSincronizadoEm = DateTime.UtcNow;
+            lead.HubspotUltimoErro = null;
+            lead.UpdatedAt = DateTime.UtcNow;
+            negocio.HubspotDealId = dealId;
+            negocio.HubspotContactId = contactId;
+            negocio.StatusSincronizacao = "Sincronizado";
+            negocio.SincronizadoEm = lead.HubspotSincronizadoEm;
+            negocio.UltimoErroSincronizacao = null;
+            negocio.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync(cancellationToken);
 
@@ -202,17 +241,86 @@ public class LeadsController : ControllerBase
         }
         catch (Exception ex)
         {
+            lead.HubspotSyncStatus = "Parcial";
+            lead.HubspotUltimoErro = DescreverFalha(ex);
+            lead.UpdatedAt = DateTime.UtcNow;
+            negocio.StatusSincronizacao = "Parcial";
+            negocio.UltimoErroSincronizacao = lead.HubspotUltimoErro;
+            negocio.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
             await RegistrarLogAsync(
                 lead.Id,
                 "CriarNegocio",
                 "Falha",
-                DescreverFalha(ex));
+                DescreverFalha(ex),
+                ObterHttpStatusCode(ex));
         }
 
         return CreatedAtAction(
             nameof(GetPorId),
             new { id = lead.Id },
             ToResponseDto(lead));
+    }
+
+    private async Task<Negocio> CriarNegocioLocalAsync(
+        Lead lead,
+        CancellationToken cancellationToken)
+    {
+        var estagio = await _context.EstagiosFunil
+            .FirstOrDefaultAsync(
+                e => e.HubspotStageId == "1504084044" && e.Ativo,
+                cancellationToken);
+
+        var valor = lead.Imovel?.Preco;
+        var probabilidade = estagio?.Probabilidade ?? 0.10m;
+        var agora = DateTime.UtcNow;
+
+        var negocio = new Negocio
+        {
+            Id = Guid.NewGuid(),
+            LeadId = lead.Id,
+            ImovelId = lead.ImovelId,
+            CorretorId = lead.CorretorId,
+            EstagioFunilId = estagio?.Id,
+            Nome = MontarNomeNegocio(lead),
+            HubspotPipelineId = estagio?.HubspotPipelineId ?? "default",
+            HubspotStageId = estagio?.HubspotStageId ?? "1504084044",
+            Valor = valor,
+            ValorSolicitado = valor,
+            Probabilidade = probabilidade,
+            ValorPonderado = valor.HasValue ? valor.Value * probabilidade : null,
+            Origem = lead.OrigemDoLead,
+            TipoNegocio = "newbusiness",
+            TipoImovelNegociado = lead.Imovel?.TipoImovel,
+            Descricao = lead.Mensagem,
+            DataPrevistaFechamento = DateTime.SpecifyKind(
+                lead.CreatedAt.Date.AddDays(90),
+                DateTimeKind.Utc),
+            StatusSincronizacao = "Pendente",
+            CreatedAt = agora,
+            UpdatedAt = agora
+        };
+
+        _context.Negocios.Add(negocio);
+        await _context.SaveChangesAsync(cancellationToken);
+        return negocio;
+    }
+
+    private static string MontarNomeNegocio(Lead lead)
+    {
+        var nome = lead.Imovel is null
+            ? $"{lead.Nome} - Lead home"
+            : $"{lead.Nome} - {lead.Imovel.Nome}";
+
+        return nome.Length <= 200 ? nome : nome[..200];
+    }
+
+    private static int? ObterHttpStatusCode(Exception ex)
+    {
+        return ex is HttpRequestException { StatusCode: not null } httpException
+            ? (int)httpException.StatusCode.Value
+            : null;
     }
 
     private static string SomenteDigitos(string? valor)
@@ -225,7 +333,8 @@ public class LeadsController : ControllerBase
         Guid leadId,
         string tipoEvento,
         string status,
-        string resposta)
+        string resposta,
+        int? httpStatusCode = null)
     {
         var log = new WebhookLog
         {
@@ -237,7 +346,10 @@ public class LeadsController : ControllerBase
             Status = status,
             Tentativas = 1,
             Resposta = resposta,
-            CreatedAt = DateTime.UtcNow
+            HttpStatusCode = httpStatusCode,
+            UltimaTentativaEm = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
 
         _context.WebhookLogs.Add(log);
@@ -288,7 +400,19 @@ public class LeadsController : ControllerBase
             l.ImovelDeInteresse,
             l.FormularioDeOrigem,
             l.OrigemDoLead,
-            l.FaixaDeInvestimento);
+            l.FaixaDeInvestimento,
+            l.HubspotContactId,
+            l.HubspotDealId,
+            l.PaginaDeOrigem,
+            l.Referrer,
+            l.VisitorId,
+            l.UserCity,
+            l.UserRegion,
+            l.UserCountry,
+            l.HubspotSyncStatus,
+            l.HubspotSincronizadoEm,
+            l.HubspotUltimoErro,
+            l.UpdatedAt);
     }
 }
 

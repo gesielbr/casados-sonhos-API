@@ -151,4 +151,25 @@ public class LeadAttributionServiceTests
                 "casa-sem-corretor-valido",
                 "imovel"));
     }
+    [Fact]
+    public async Task ResolverAsync_ComCorretorInativo_DeveRejeitar()
+    {
+        await using var context = CriarContexto();
+        var corretorId = Guid.NewGuid();
+        var corretor = CriarCorretor(corretorId);
+        corretor.Ativo = false;
+
+        context.Corretores.Add(corretor);
+        context.Imoveis.Add(CriarImovel(
+            Guid.NewGuid(),
+            "casa-corretor-inativo",
+            corretorId));
+        await context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<LeadAttributionException>(
+            () => CriarServico(context).ResolverAsync(
+                null,
+                "casa-corretor-inativo",
+                "imovel"));
+    }
 }

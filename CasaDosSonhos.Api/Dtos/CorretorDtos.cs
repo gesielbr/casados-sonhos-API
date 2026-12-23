@@ -8,7 +8,12 @@ public record CorretorResponseDto(
     string? Cargo,
     string? FotoUrl,
     string Creci,
-    string Telefone
+    string Telefone,
+    string? Email,
+    string? HubspotOwnerId,
+    bool Ativo,
+    DateTime CreatedAt,
+    DateTime UpdatedAt
 );
 
 public record CorretorPublicoDto(
@@ -24,7 +29,10 @@ public record CorretorCreateDto(
     [MaxLength(100)] string? Cargo,
     [MaxLength(500)] string? FotoUrl,
     [Required, MaxLength(30)] string Creci,
-    [Required, MaxLength(30)] string Telefone
+    [Required, MaxLength(30)] string Telefone,
+    [MaxLength(150)] string? Email = null,
+    [MaxLength(50)] string? HubspotOwnerId = null,
+    bool Ativo = true
 );
 
 public record CorretorUpdateDto(
@@ -32,5 +40,8 @@ public record CorretorUpdateDto(
     [MaxLength(100)] string? Cargo,
     [MaxLength(500)] string? FotoUrl,
     [Required, MaxLength(30)] string Creci,
-    [Required, MaxLength(30)] string Telefone
+    [Required, MaxLength(30)] string Telefone,
+    [MaxLength(150)] string? Email = null,
+    [MaxLength(50)] string? HubspotOwnerId = null,
+    bool? Ativo = null
 );

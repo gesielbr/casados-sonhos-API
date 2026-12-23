@@ -1,4 +1,4 @@
-﻿namespace CasaDosSonhos.Api.Models;
+namespace CasaDosSonhos.Api.Models;
 
 public class Lead
 {
@@ -54,6 +54,12 @@ public class Lead
 
     public string? HubspotDealId { get; set; }
 
+    public string HubspotSyncStatus { get; set; } = "Pendente";
+
+    public DateTime? HubspotSincronizadoEm { get; set; }
+
+    public string? HubspotUltimoErro { get; set; }
+
     public Guid? ExperimentoId { get; set; }
 
     public string? Variante { get; set; }
@@ -68,7 +74,21 @@ public class Lead
 
     public string? FaixaDeInvestimento { get; set; }
 
+    public string? PaginaDeOrigem { get; set; }
+
+    public string? Referrer { get; set; }
+
+    public string? VisitorId { get; set; }
+
+    public string? UserCity { get; set; }
+
+    public string? UserRegion { get; set; }
+
+    public string? UserCountry { get; set; }
+
     public string Status { get; set; } = "Novo";
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

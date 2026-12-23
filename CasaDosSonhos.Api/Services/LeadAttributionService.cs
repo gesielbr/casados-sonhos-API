@@ -6,7 +6,7 @@ namespace CasaDosSonhos.Api.Services;
 
 public sealed class LeadAttributionException(string message) : Exception(message);
 
-public sealed record LeadAttributionResult(Guid? ImovelId, Guid? CorretorId);
+public sealed record LeadAttributionResult(Guid? ImovelId, Guid? CorretorId, Imovel? Imovel = null, Corretor? Corretor = null);
 
 public class LeadAttributionService
 {
@@ -75,15 +75,15 @@ public class LeadAttributionService
         if (!imovel.Ativo)
             throw new LeadAttributionException("O imóvel informado não está disponível.");
 
-        var corretorDoImovelExiste = await _context.Corretores
-            .AnyAsync(c => c.Id == imovel.CorretorId, cancellationToken);
+        var corretor = await _context.Corretores
+            .FirstOrDefaultAsync(c => c.Id == imovel.CorretorId, cancellationToken);
 
-        if (!corretorDoImovelExiste)
+        if (corretor is null || !corretor.Ativo)
         {
             throw new LeadAttributionException(
-                "O imóvel informado não possui um corretor válido.");
+                "O imovel informado nao possui um corretor valido e ativo.");
         }
 
-        return new LeadAttributionResult(imovel.Id, imovel.CorretorId);
+        return new LeadAttributionResult(imovel.Id, imovel.CorretorId, imovel, corretor);
     }
 }

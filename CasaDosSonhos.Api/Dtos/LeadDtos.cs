@@ -34,7 +34,19 @@ public record LeadResponseDto(
     string? ImovelDeInteresse,
     string? FormularioDeOrigem,
     string? OrigemDoLead,
-    string? FaixaDeInvestimento
+    string? FaixaDeInvestimento,
+    string? HubspotContactId,
+    string? HubspotDealId,
+    string? PaginaDeOrigem,
+    string? Referrer,
+    string? VisitorId,
+    string? UserCity,
+    string? UserRegion,
+    string? UserCountry,
+    string HubspotSyncStatus,
+    DateTime? HubspotSincronizadoEm,
+    string? HubspotUltimoErro,
+    DateTime UpdatedAt
 );
 
 public record LeadCreateDto(
@@ -66,9 +78,12 @@ public record LeadCreateDto(
     [MaxLength(100)] string? FormularioDeOrigem,
     [MaxLength(100)] string? OrigemDoLead,
     [MaxLength(100)] string? FaixaDeInvestimento,
+    [MaxLength(500)] string? PaginaDeOrigem,
+    [MaxLength(500)] string? Referrer,
+    [MaxLength(100)] string? VisitorId,
+    [MaxLength(100)] string? UserCity,
+    [MaxLength(50)] string? UserRegion,
+    [MaxLength(50)] string? UserCountry,
     [MaxLength(150)] string? ImovelSlug,
     [MaxLength(200)] string? Website
 );
-
-
-

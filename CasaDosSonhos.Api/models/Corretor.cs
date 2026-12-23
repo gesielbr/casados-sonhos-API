@@ -14,5 +14,15 @@ public class Corretor
 
     public string Telefone { get; set; } = string.Empty;
 
+    public string? Email { get; set; }
+
+    public string? HubspotOwnerId { get; set; }
+
+    public bool Ativo { get; set; } = true;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
     public ICollection<Imovel> Imoveis { get; set; } = new List<Imovel>();
 }

@@ -11,6 +11,9 @@ public class HubSpotService
 {
     private readonly HttpClient _httpClient;
     private readonly string? _accessToken;
+    private readonly string? _ownerId;
+    private readonly string? _portalId;
+    private readonly string? _formId;
 
     public HubSpotService(
         HttpClient httpClient,
@@ -20,6 +23,15 @@ public class HubSpotService
 
         _accessToken = configuration["HubSpot:AccessToken"]
             ?? configuration["HUBSPOT_ACCESS_TOKEN"];
+
+        _ownerId = configuration["HubSpot:OwnerId"]
+            ?? configuration["HUBSPOT_OWNER_ID"];
+
+        _portalId = configuration["HubSpot:PortalId"]
+            ?? configuration["HUBSPOT_PORTAL_ID"];
+
+        _formId = configuration["HubSpot:FormId"]
+            ?? configuration["HUBSPOT_FORM_ID"];
 
         _httpClient.BaseAddress = new Uri("https://api.hubapi.com");
 
@@ -36,6 +48,81 @@ public class HubSpotService
         {
             throw new InvalidOperationException(
                 "Token de acesso do HubSpot não configurado (defina HubSpot:AccessToken ou HUBSPOT_ACCESS_TOKEN).");
+        }
+    }
+
+    private async Task<bool> EnviarFormularioAtribuicaoAsync(
+        Lead lead,
+        string primeiroNome,
+        string emailLead,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(_portalId) ||
+            string.IsNullOrWhiteSpace(_formId))
+            return false;
+
+        var hutk = string.IsNullOrWhiteSpace(lead.HubspotUtk)
+            ? null
+            : lead.HubspotUtk.Trim();
+
+        var pageUri = Uri.TryCreate(
+                lead.PaginaDeOrigem ?? string.Empty,
+                UriKind.Absolute,
+                out var pagina) &&
+            (pagina.Scheme == Uri.UriSchemeHttp ||
+             pagina.Scheme == Uri.UriSchemeHttps)
+                ? pagina.ToString()
+                : null;
+
+        if (hutk is null && pageUri is null)
+            return false;
+
+        var campos = new List<object>
+        {
+            new { objectTypeId = "0-1", name = "email", value = emailLead },
+            new { objectTypeId = "0-1", name = "firstname", value = primeiroNome }
+        };
+
+        if (!string.IsNullOrWhiteSpace(lead.Telefone))
+        {
+            campos.Add(new
+            {
+                objectTypeId = "0-1",
+                name = "phone",
+                value = lead.Telefone.Trim()
+            });
+        }
+
+        var contexto = new Dictionary<string, string>();
+
+        if (hutk is not null)
+            contexto["hutk"] = hutk;
+
+        if (pageUri is not null)
+        {
+            contexto["pageUri"] = pageUri;
+            contexto["pageName"] = !string.IsNullOrWhiteSpace(lead.ImovelDeInteresse)
+                ? lead.ImovelDeInteresse.Trim()
+                : "Casa dos Sonhos - Lead do site";
+        }
+
+        try
+        {
+            using var resposta = await _httpClient.PostAsJsonAsync(
+                $"https://api.hsforms.com/submissions/v3/integration/submit/{_portalId.Trim()}/{_formId.Trim()}",
+                new { fields = campos, context = contexto },
+                cancellationToken);
+
+            return resposta.IsSuccessStatusCode;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // Atribuicao nao pode impedir a sincronizacao do lead.
+            return false;
         }
     }
 
@@ -57,6 +144,13 @@ public class HubSpotService
         if (partesNome.Length == 0)
             throw new InvalidOperationException("O lead precisa ter nome.");
 
+        // Formulario primeiro: registra conversao e atribuicao antes do CRM.
+        var formularioEnviado = await EnviarFormularioAtribuicaoAsync(
+            lead,
+            partesNome[0],
+            emailLead,
+            cancellationToken);
+
         // Propriedades que podem ser atualizadas sem alterar o e-mail principal.
         var propriedades = new Dictionary<string, string>
         {
@@ -74,87 +168,110 @@ public class HubSpotService
         AdicionarSePreenchido(propriedades, "formulario_de_origem", NormalizarFormularioDeOrigem(lead.FormularioDeOrigem));
         AdicionarSePreenchido(propriedades, "origem_do_lead", NormalizarOrigemDoLead(lead.OrigemDoLead));
         AdicionarSePreenchido(propriedades, "faixa_de_investimento", NormalizarFaixaDeInvestimento(lead.FaixaDeInvestimento));
+        AdicionarSePreenchido(propriedades, "hubspot_owner_id", lead.Corretor?.HubspotOwnerId ?? _ownerId);
 
-        var busca = new
+        string? contatoExistenteId = null;
+        string? leadStatusAtual = null;
+        var tentativasBusca = formularioEnviado ? 4 : 1;
+
+        for (var tentativa = 1; tentativa <= tentativasBusca; tentativa++)
         {
-            filterGroups = new[]
+            var busca = new
             {
-                new
+                filterGroups = new[]
                 {
-                    filters = new[]
+                    new
                     {
-                        new
+                        filters = new[]
                         {
-                            propertyName = "email",
-                            @operator = "EQ",
-                            value = emailLead
+                            new
+                            {
+                                propertyName = "email",
+                                @operator = "EQ",
+                                value = emailLead
+                            }
                         }
                     }
+                },
+                properties = new[] { "email", "hs_lead_status" },
+                limit = 100
+            };
+
+            using var respostaBusca = await _httpClient.PostAsJsonAsync(
+                "/crm/v3/objects/contacts/search",
+                busca,
+                cancellationToken);
+
+            var conteudoBusca = await respostaBusca.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!respostaBusca.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"Falha ao buscar contato no HubSpot. HTTP {(int)respostaBusca.StatusCode}.");
+            }
+
+            using var documento = JsonDocument.Parse(conteudoBusca);
+            var raizBusca = documento.RootElement;
+            var resultados = raizBusca.GetProperty("results");
+
+            if (raizBusca.TryGetProperty("paging", out var pagingBusca) &&
+                pagingBusca.TryGetProperty("next", out _))
+            {
+                throw new InvalidOperationException(
+                    "A busca de contatos retornou mais de uma pagina. Sincronizacao interrompida para evitar resultados incompletos.");
+            }
+
+            if (resultados.GetArrayLength() > 1)
+            {
+                throw new InvalidOperationException(
+                    "Busca ambigua no HubSpot: mais de um contato encontrado. Sincronizacao interrompida.");
+            }
+
+            if (resultados.GetArrayLength() == 1)
+            {
+                var contato = resultados[0];
+
+                contatoExistenteId = contato.GetProperty("id").GetString()
+                    ?? throw new InvalidOperationException("Contato retornado sem ID.");
+
+                var emailPrincipal = contato
+                    .GetProperty("properties")
+                    .TryGetProperty("email", out var emailProperty)
+                        ? emailProperty.GetString()
+                        : null;
+
+                if (string.IsNullOrWhiteSpace(emailPrincipal) ||
+                    !string.Equals(
+                        emailPrincipal.Trim(),
+                        emailLead,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        "Conflito de identidade no HubSpot. O e-mail pesquisado nao corresponde ao e-mail principal do contato. Nenhuma alteracao foi realizada.");
                 }
-            },
-            properties = new[] { "email" },
-            limit = 100
-        };
 
-        using var respostaBusca = await _httpClient.PostAsJsonAsync(
-            "/crm/v3/objects/contacts/search",
-            busca,
-            cancellationToken);
+                leadStatusAtual = contato
+                    .GetProperty("properties")
+                    .TryGetProperty("hs_lead_status", out var leadStatusProperty)
+                        ? leadStatusProperty.GetString()
+                        : null;
 
-        var conteudoBusca = await respostaBusca.Content.ReadAsStringAsync(cancellationToken);
+                break;
+            }
 
-
-        if (!respostaBusca.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException(
-                $"Falha ao buscar contato no HubSpot. HTTP {(int)respostaBusca.StatusCode}.");
-        }
-
-        using var documento = JsonDocument.Parse(conteudoBusca);
-        var raizBusca = documento.RootElement;
-        var resultados = raizBusca.GetProperty("results");
-
-        if (raizBusca.TryGetProperty("paging", out var pagingBusca) &&
-            pagingBusca.TryGetProperty("next", out _))
-        {
-            throw new InvalidOperationException(
-                "A busca de contatos retornou mais de uma página. Sincronização interrompida para evitar resultados incompletos.");
-        }
-
-        if (resultados.GetArrayLength() > 1)
-        {
-            throw new InvalidOperationException(
-                "Busca ambígua no HubSpot: mais de um contato encontrado. Sincronização interrompida.");
+            if (tentativa < tentativasBusca)
+                await Task.Delay(1500, cancellationToken);
         }
 
         HttpResponseMessage resposta;
 
-        if (resultados.GetArrayLength() == 1)
+        if (contatoExistenteId is not null)
         {
-            var contato = resultados[0];
+            if (string.IsNullOrWhiteSpace(leadStatusAtual))
+                propriedades["hs_lead_status"] = "NEW";
 
-            var contactId = contato.GetProperty("id").GetString()
-                ?? throw new InvalidOperationException("Contato retornado sem ID.");
-
-            var emailPrincipal = contato
-                .GetProperty("properties")
-                .TryGetProperty("email", out var emailProperty)
-                    ? emailProperty.GetString()
-                    : null;
-
-            if (string.IsNullOrWhiteSpace(emailPrincipal) ||
-                !string.Equals(
-                    emailPrincipal.Trim(),
-                    emailLead,
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    "Conflito de identidade no HubSpot. O e-mail pesquisado não corresponde ao e-mail principal do contato. Nenhuma alteração foi realizada.");
-            }
-
-            // Não enviar a propriedade "email" no PATCH.
             resposta = await _httpClient.PatchAsJsonAsync(
-                $"/crm/v3/objects/contacts/{contactId}",
+                $"/crm/v3/objects/contacts/{contatoExistenteId}",
                 new { properties = propriedades },
                 cancellationToken);
         }
@@ -163,7 +280,8 @@ public class HubSpotService
             // Nenhum contato encontrado: criar um novo.
             var propriedadesNovoContato = new Dictionary<string, string>(propriedades)
             {
-                ["email"] = emailLead
+                ["email"] = emailLead,
+            ["hs_lead_status"] = "NEW"
             };
 
             resposta = await _httpClient.PostAsJsonAsync(
@@ -355,8 +473,40 @@ public class HubSpotService
             ["dealname"] = dealName,
             ["pipeline"] = "default",
             ["dealstage"] = "1504084044",
+            ["dealtype"] = "newbusiness",
             ["id_do_lead_casa_dos_sonhos"] = lead.Id.ToString()
         };
+
+        AdicionarSePreenchido(propriedades, "hubspot_owner_id", lead.Corretor?.HubspotOwnerId ?? _ownerId);
+
+        var dataPrevistaFechamento = new DateTimeOffset(
+                DateTime.SpecifyKind(lead.CreatedAt.Date.AddDays(90), DateTimeKind.Utc))
+            .ToUnixTimeMilliseconds()
+            .ToString(CultureInfo.InvariantCulture);
+        propriedades["closedate"] = dataPrevistaFechamento;
+        propriedades["expected_closing_date"] = dataPrevistaFechamento;
+
+        AdicionarSePreenchido(
+            propriedades,
+            "deal_source",
+            NormalizarOrigemDoNegocio(lead.OrigemDoLead));
+        AdicionarSePreenchido(
+            propriedades,
+            "negotiated_property_type",
+            NormalizarTipoImovelNegociado(lead.Imovel?.TipoImovel));
+
+        if (lead.Imovel?.Preco is > 0)
+        {
+            var preco = lead.Imovel.Preco.Value
+                .ToString("0.00", CultureInfo.InvariantCulture);
+            propriedades["amount"] = preco;
+            propriedades["asking_price"] = preco;
+        }
+
+        AdicionarSePreenchido(
+            propriedades,
+            "description",
+            MontarDescricaoNegocio(lead));
 
         var negocio = new
         {
@@ -396,6 +546,91 @@ public class HubSpotService
         return documento.RootElement
             .GetProperty("id")
             .GetString()!;
+    }
+
+    private static string? NormalizarOrigemDoNegocio(string? valor) =>
+        NormalizarOrigemDoLead(valor) switch
+        {
+            "google_ads" or "meta_ads" => "online_ads",
+            "instagram_organico" => "social_media",
+            "indica\u00E7\u00E3o" => "referral",
+            "busca_organica_google" or "acesso_direto" or "outros" => "website",
+            _ => null
+        };
+
+    private static string? NormalizarTipoImovelNegociado(string? valor)
+    {
+        var chave = ChaveEnum(valor);
+        if (chave is null)
+            return null;
+        if (chave.Contains("apartamento"))
+            return "apartment";
+        if (chave.Contains("terreno") || chave.Contains("lote"))
+            return "land";
+        if (chave.Contains("comercial") || chave.Contains("sala") || chave.Contains("loja"))
+            return "office";
+        if (chave.Contains("casa"))
+            return "house";
+        return null;
+    }
+
+    private static string? MontarDescricaoNegocio(Lead lead)
+    {
+        var linhas = new List<string>();
+
+        void Adicionar(string rotulo, string? valor)
+        {
+            if (!string.IsNullOrWhiteSpace(valor))
+                linhas.Add($"{rotulo}: {valor.Trim()}");
+        }
+
+        Adicionar(
+            "Tipo de interesse",
+            NormalizarTipoDeInteresse(lead.TipoDeInteresse) ?? lead.TipoDeInteresse);
+        Adicionar("Im\u00F3vel", lead.Imovel?.Nome ?? lead.ImovelDeInteresse);
+        Adicionar("C\u00F3digo do im\u00F3vel", lead.Imovel?.Codigo);
+        Adicionar(
+            "Cidade/Bairro",
+            lead.Imovel is null
+                ? null
+                : string.Join(
+                    " - ",
+                    new[] { $"{lead.Imovel.Cidade}/{lead.Imovel.Uf}", lead.Imovel.Bairro }
+                        .Where(v => !string.IsNullOrWhiteSpace(v))));
+        Adicionar("Corretor respons\u00E1vel", lead.Corretor?.Nome);
+        Adicionar("CRECI", lead.Corretor?.Creci);
+        Adicionar(
+            "Formul\u00E1rio de origem",
+            NormalizarFormularioDeOrigem(lead.FormularioDeOrigem));
+        Adicionar("Origem do lead", NormalizarOrigemDoLead(lead.OrigemDoLead));
+        Adicionar("Canal", lead.Canal);
+        Adicionar(
+            "Faixa de investimento",
+            NormalizarFaixaDeInvestimento(lead.FaixaDeInvestimento)?.Replace('_', ' '));
+        Adicionar("UTM source", lead.UtmSource);
+        Adicionar("UTM medium", lead.UtmMedium);
+        Adicionar("UTM campaign", lead.UtmCampaign);
+        Adicionar("UTM term", lead.UtmTerm);
+        Adicionar("UTM content", lead.UtmContent);
+        Adicionar(
+            "P\u00E1gina do im\u00F3vel",
+            string.IsNullOrWhiteSpace(lead.Imovel?.Slug)
+                ? null
+                : $"https://www.casadossonhosluxo.com.br/imovel/{lead.Imovel!.Slug}");
+        Adicionar("Experimento", lead.ExperimentoId?.ToString());
+        Adicionar("Variante", lead.Variante);
+        Adicionar("Pagina de origem", lead.PaginaDeOrigem);
+        Adicionar("Referrer", lead.Referrer);
+        Adicionar(
+            "Cidade do visitante",
+            string.Join(
+                " - ",
+                new[] { lead.UserCity, lead.UserRegion, lead.UserCountry }
+                    .Where(v => !string.IsNullOrWhiteSpace(v))));
+        Adicionar("VisitorId", lead.VisitorId);
+        Adicionar("Mensagem", lead.Mensagem);
+
+        return linhas.Count == 0 ? null : string.Join("\n", linhas);
     }
 
     private static string? NormalizarFormularioDeOrigem(string? valor) =>
