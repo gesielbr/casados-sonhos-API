@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using CasaDosSonhos.Api.Data;
 using CasaDosSonhos.Api.DTOs;
@@ -169,6 +170,7 @@ public class LeadsController : ControllerBase
         {
             contactId = await _hubSpotService.SincronizarContatoAsync(
                 lead,
+                ObterIpVisitante(),
                 cancellationToken);
         }
         catch (Exception ex)
@@ -413,6 +415,37 @@ public class LeadsController : ControllerBase
             l.HubspotSincronizadoEm,
             l.HubspotUltimoErro,
             l.UpdatedAt);
+    }
+
+    private string? ObterIpVisitante()
+    {
+        var httpContext = ControllerContext?.HttpContext;
+
+        if (httpContext is null)
+            return null;
+
+        var candidatos = new List<string?>();
+
+        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].ToString();
+
+        if (!string.IsNullOrWhiteSpace(forwardedFor))
+            candidatos.Add(forwardedFor.Split(',')[0]);
+
+        candidatos.Add(httpContext.Request.Headers["X-Real-IP"].ToString());
+        candidatos.Add(httpContext.Connection.RemoteIpAddress?.ToString());
+
+        foreach (var candidato in candidatos)
+        {
+            if (!string.IsNullOrWhiteSpace(candidato) &&
+                IPAddress.TryParse(candidato.Trim(), out var ip))
+            {
+                return ip.IsIPv4MappedToIPv6
+                    ? ip.MapToIPv4().ToString()
+                    : ip.ToString();
+            }
+        }
+
+        return null;
     }
 }
 

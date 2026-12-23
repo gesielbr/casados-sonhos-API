@@ -486,6 +486,152 @@ public class HubSpotServiceTests
             descricao);
     }
 
+    [Fact]
+    public async Task Formulario_CanonicalizaPaginaEEnviaIp()
+    {
+        var corposFormulario = new List<string>();
+
+        var handler = new FakeHttpMessageHandler(request =>
+        {
+            var host = request.RequestUri!.Host;
+            var path = request.RequestUri.AbsolutePath;
+
+            if (string.Equals(host, "api.hsforms.com", StringComparison.OrdinalIgnoreCase))
+            {
+                corposFormulario.Add(
+                    request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+                return CriarResposta(HttpStatusCode.OK, "{}");
+            }
+
+            if (path.EndsWith("/contacts/search", StringComparison.Ordinal))
+            {
+                return CriarResposta(HttpStatusCode.OK,
+                    """
+                    {
+                        "results": [
+                            {
+                                "id": "123456",
+                                "properties": {
+                                    "email": "lead@example.com",
+                                    "hs_lead_status": "NEW"
+                                }
+                            }
+                        ]
+                    }
+                    """);
+            }
+
+            return CriarResposta(HttpStatusCode.OK, """{"id":"123456"}""");
+        });
+
+        var service = CriarServicoComFormulario(handler);
+        var lead = CriarLead("lead@example.com");
+        lead.PaginaDeOrigem =
+            "https://casa-dos-sonhos-angular-orca.vercel.app/imovel/casa-horizonte-api?utm_source=google&utm_medium=cpc&utm_campaign=casa_horizonte";
+        lead.HubspotUtk = null;
+
+        var contactId = await service.SincronizarContatoAsync(lead, "203.0.113.10");
+
+        Assert.Equal("123456", contactId);
+        Assert.Single(corposFormulario);
+        Assert.DoesNotContain("vercel.app", corposFormulario[0]);
+
+        using var documento = JsonDocument.Parse(corposFormulario[0]);
+        var contexto = documento.RootElement.GetProperty("context");
+
+        Assert.Equal(
+            "https://www.casadossonhosluxo.com.br/imovel/casa-horizonte-api?utm_source=google&utm_medium=cpc&utm_campaign=casa_horizonte",
+            contexto.GetProperty("pageUri").GetString());
+        Assert.Equal("203.0.113.10", contexto.GetProperty("ipAddress").GetString());
+        Assert.False(contexto.TryGetProperty("hutk", out _));
+    }
+
+    [Fact]
+    public async Task Formulario_RepeteSemHutkInvalido()
+    {
+        var corposFormulario = new List<string>();
+        var tentativasFormulario = 0;
+
+        var handler = new FakeHttpMessageHandler(request =>
+        {
+            var host = request.RequestUri!.Host;
+            var path = request.RequestUri.AbsolutePath;
+
+            if (string.Equals(host, "api.hsforms.com", StringComparison.OrdinalIgnoreCase))
+            {
+                tentativasFormulario++;
+                corposFormulario.Add(
+                    request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+
+                if (tentativasFormulario == 1)
+                {
+                    return CriarResposta(HttpStatusCode.BadRequest,
+                        """{"status":"error","errors":[{"errorType":"INVALID_HUTK"}]}""");
+                }
+
+                return CriarResposta(HttpStatusCode.OK, "{}");
+            }
+
+            if (path.EndsWith("/contacts/search", StringComparison.Ordinal))
+            {
+                return CriarResposta(HttpStatusCode.OK,
+                    """
+                    {
+                        "results": [
+                            {
+                                "id": "123456",
+                                "properties": {
+                                    "email": "lead@example.com",
+                                    "hs_lead_status": "NEW"
+                                }
+                            }
+                        ]
+                    }
+                    """);
+            }
+
+            return CriarResposta(HttpStatusCode.OK, """{"id":"123456"}""");
+        });
+
+        var service = CriarServicoComFormulario(handler);
+        var lead = CriarLead("lead@example.com");
+        lead.PaginaDeOrigem =
+            "https://www.casadossonhosluxo.com.br/?utm_source=teste&utm_medium=validacao&utm_campaign=hub_03";
+        lead.HubspotUtk = "hutk-invalido-de-teste";
+
+        var contactId = await service.SincronizarContatoAsync(lead);
+
+        Assert.Equal("123456", contactId);
+        Assert.Equal(2, tentativasFormulario);
+        Assert.Contains("hutk-invalido-de-teste", corposFormulario[0]);
+
+        using var documento = JsonDocument.Parse(corposFormulario[1]);
+        var contexto = documento.RootElement.GetProperty("context");
+
+        Assert.False(contexto.TryGetProperty("hutk", out _));
+        Assert.Equal(
+            "https://www.casadossonhosluxo.com.br/?utm_source=teste&utm_medium=validacao&utm_campaign=hub_03",
+            contexto.GetProperty("pageUri").GetString());
+    }
+
+    private static HubSpotService CriarServicoComFormulario(FakeHttpMessageHandler handler)
+    {
+        var httpClient = new HttpClient(handler);
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["HubSpot:AccessToken"] = "token-falso-de-teste",
+                ["HubSpot:PortalId"] = "52396731",
+                ["HubSpot:FormId"] = "formulario-teste",
+                ["HubSpot:OwnerId"] = "105836953",
+                ["HubSpot:SiteUrl"] = "https://www.casadossonhosluxo.com.br"
+            })
+            .Build();
+
+        return new HubSpotService(httpClient, configuration);
+    }
+
     private static HubSpotService CriarServico(FakeHttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler);

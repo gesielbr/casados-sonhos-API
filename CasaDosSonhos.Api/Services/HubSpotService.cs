@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
@@ -14,10 +15,13 @@ public class HubSpotService
     private readonly string? _ownerId;
     private readonly string? _portalId;
     private readonly string? _formId;
+    private readonly string _siteUrl;
+    private readonly ILogger<HubSpotService>? _logger;
 
     public HubSpotService(
         HttpClient httpClient,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ILogger<HubSpotService>? logger = null)
     {
         _httpClient = httpClient;
 
@@ -32,6 +36,12 @@ public class HubSpotService
 
         _formId = configuration["HubSpot:FormId"]
             ?? configuration["HUBSPOT_FORM_ID"];
+
+        _siteUrl = configuration["HubSpot:SiteUrl"]
+            ?? configuration["HUBSPOT_SITE_URL"]
+            ?? "https://www.casadossonhosluxo.com.br";
+
+        _logger = logger;
 
         _httpClient.BaseAddress = new Uri("https://api.hubapi.com");
 
@@ -55,6 +65,7 @@ public class HubSpotService
         Lead lead,
         string primeiroNome,
         string emailLead,
+        string? ipVisitante,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_portalId) ||
@@ -65,14 +76,7 @@ public class HubSpotService
             ? null
             : lead.HubspotUtk.Trim();
 
-        var pageUri = Uri.TryCreate(
-                lead.PaginaDeOrigem ?? string.Empty,
-                UriKind.Absolute,
-                out var pagina) &&
-            (pagina.Scheme == Uri.UriSchemeHttp ||
-             pagina.Scheme == Uri.UriSchemeHttps)
-                ? pagina.ToString()
-                : null;
+        var pageUri = CanonicalizarPaginaDeOrigem(lead.PaginaDeOrigem);
 
         if (hutk is null && pageUri is null)
             return false;
@@ -93,41 +97,135 @@ public class HubSpotService
             });
         }
 
-        var contexto = new Dictionary<string, string>();
+        string? ipNormalizado = null;
 
-        if (hutk is not null)
-            contexto["hutk"] = hutk;
-
-        if (pageUri is not null)
+        if (!string.IsNullOrWhiteSpace(ipVisitante) &&
+            IPAddress.TryParse(ipVisitante.Trim(), out var ip))
         {
-            contexto["pageUri"] = pageUri;
-            contexto["pageName"] = !string.IsNullOrWhiteSpace(lead.ImovelDeInteresse)
-                ? lead.ImovelDeInteresse.Trim()
-                : "Casa dos Sonhos - Lead do site";
+            ipNormalizado = ip.IsIPv4MappedToIPv6
+                ? ip.MapToIPv4().ToString()
+                : ip.ToString();
         }
 
-        try
+        var pageName = !string.IsNullOrWhiteSpace(lead.ImovelDeInteresse)
+            ? lead.ImovelDeInteresse.Trim()
+            : "Casa dos Sonhos - Lead do site";
+
+        Dictionary<string, string> CriarContexto(bool incluirHutk)
+        {
+            var contexto = new Dictionary<string, string>();
+
+            if (incluirHutk && hutk is not null)
+                contexto["hutk"] = hutk;
+
+            if (pageUri is not null)
+            {
+                contexto["pageUri"] = pageUri;
+                contexto["pageName"] = pageName;
+            }
+            else if (!incluirHutk)
+            {
+                // Hutk invalido e sem pagina de origem: registra a conversao
+                // na home oficial em vez de perder a atribuicao inteira.
+                contexto["pageUri"] = _siteUrl.TrimEnd('/') + "/";
+                contexto["pageName"] = pageName;
+            }
+
+            if (ipNormalizado is not null)
+                contexto["ipAddress"] = ipNormalizado;
+
+            return contexto;
+        }
+
+        async Task<(bool Sucesso, bool HutkInvalido, int? StatusCode)> EnviarAsync(
+            Dictionary<string, string> contexto)
         {
             using var resposta = await _httpClient.PostAsJsonAsync(
                 $"https://api.hsforms.com/submissions/v3/integration/submit/{_portalId.Trim()}/{_formId.Trim()}",
                 new { fields = campos, context = contexto },
                 cancellationToken);
 
-            return resposta.IsSuccessStatusCode;
+            if (resposta.IsSuccessStatusCode)
+                return (true, false, (int)resposta.StatusCode);
+
+            var conteudo = await resposta.Content.ReadAsStringAsync(cancellationToken);
+            var hutkInvalido = conteudo.Contains(
+                "INVALID_HUTK",
+                StringComparison.OrdinalIgnoreCase);
+
+            return (false, hutkInvalido, (int)resposta.StatusCode);
+        }
+
+        try
+        {
+            var primeira = await EnviarAsync(CriarContexto(incluirHutk: true));
+
+            if (primeira.Sucesso)
+                return true;
+
+            _logger?.LogWarning(
+                "Formulario de atribuicao recusado. HTTP {StatusCode}. HutkInvalido={HutkInvalido}. HutkPresente={HutkPresente}. PageUriPresente={PageUriPresente}.",
+                primeira.StatusCode,
+                primeira.HutkInvalido,
+                hutk is not null,
+                pageUri is not null);
+
+            if (!primeira.HutkInvalido || hutk is null)
+                return false;
+
+            var segunda = await EnviarAsync(CriarContexto(incluirHutk: false));
+
+            if (!segunda.Sucesso)
+            {
+                _logger?.LogWarning(
+                    "Formulario de atribuicao sem hutk tambem recusado. HTTP {StatusCode}.",
+                    segunda.StatusCode);
+            }
+
+            return segunda.Sucesso;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
             // Atribuicao nao pode impedir a sincronizacao do lead.
+            _logger?.LogWarning(
+                "Falha ao enviar formulario de atribuicao. Tipo={TipoErro}.",
+                ex.GetType().Name);
             return false;
         }
     }
 
+    private string? CanonicalizarPaginaDeOrigem(string? paginaDeOrigem)
+    {
+        if (string.IsNullOrWhiteSpace(paginaDeOrigem))
+            return null;
+
+        if (!Uri.TryCreate(paginaDeOrigem.Trim(), UriKind.Absolute, out var pagina) ||
+            (pagina.Scheme != Uri.UriSchemeHttp &&
+             pagina.Scheme != Uri.UriSchemeHttps))
+            return null;
+
+        if (!Uri.TryCreate(_siteUrl, UriKind.Absolute, out var site))
+            return pagina.ToString();
+
+        // O formulario so registra conversao e fonte em dominio rastreado.
+        // Troca scheme e host pelo dominio oficial preservando caminho e UTM.
+        var builder = new UriBuilder(site)
+        {
+            Path = pagina.AbsolutePath,
+            Query = pagina.Query.TrimStart('?'),
+            Fragment = string.Empty
+        };
+
+        return builder.Uri.ToString();
+    }
+
     public async Task<string> SincronizarContatoAsync(
         Lead lead,
+        string? ipVisitante = null,
         CancellationToken cancellationToken = default)
     {
         GarantirTokenConfigurado();
@@ -149,6 +247,7 @@ public class HubSpotService
             lead,
             partesNome[0],
             emailLead,
+            ipVisitante,
             cancellationToken);
 
         // Propriedades que podem ser atualizadas sem alterar o e-mail principal.
@@ -172,7 +271,7 @@ public class HubSpotService
 
         string? contatoExistenteId = null;
         string? leadStatusAtual = null;
-        var tentativasBusca = formularioEnviado ? 4 : 1;
+        var tentativasBusca = formularioEnviado ? 6 : 1;
 
         for (var tentativa = 1; tentativa <= tentativasBusca; tentativa++)
         {
