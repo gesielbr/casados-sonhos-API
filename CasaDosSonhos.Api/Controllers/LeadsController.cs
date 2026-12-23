@@ -63,6 +63,22 @@ public class LeadsController : ControllerBase
         return Ok(ToResponseDto(l));
     }
 
+    [HttpDelete("{id:guid}")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
+    public async Task<IActionResult> Deletar(Guid id, CancellationToken cancellationToken)
+    {
+        var lead = await _context.Leads.FindAsync([id], cancellationToken);
+        if (lead == null) return NotFound();
+
+        var negocios = await _context.Negocios
+            .Where(n => n.LeadId == id)
+            .ToListAsync(cancellationToken);
+        _context.Negocios.RemoveRange(negocios);
+        _context.Leads.Remove(lead);
+        await _context.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost]
     [EnableRateLimiting("leads")]
     public async Task<ActionResult<LeadResponseDto>> Criar(
